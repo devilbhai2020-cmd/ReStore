@@ -1,0 +1,1962 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#20B982" />
+  <title>ReStore Admin – Marketplace Control Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <style>
+    :root {
+      --primary: #20B982;
+      --primary-dark: #189A6B;
+      --primary-soft: rgba(32, 185, 130, 0.12);
+      --bg: #F3F5F7;
+      --card: #FFFFFF;
+      --text: #20252B;
+      --text-secondary: #89939E;
+      --border: #E8ECEF;
+      --success: #20B982;
+      --error: #E74C3C;
+      --warning: #F5A623;
+      --shadow-sm: 0 2px 8px rgba(32, 37, 43, 0.05);
+      --shadow-md: 0 6px 20px rgba(32, 37, 43, 0.08);
+      --shadow-lg: 0 12px 32px rgba(32, 37, 43, 0.14);
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 18px;
+      --radius-pill: 999px;
+      --sidebar-w: 250px;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #11161B;
+      --card: #1A2129;
+      --text: #F2F5F8;
+      --text-secondary: #9BA6B2;
+      --border: #2A3440;
+      --primary-soft: rgba(32, 185, 130, 0.18);
+      --shadow-sm: 0 2px 10px rgba(0,0,0,0.28);
+      --shadow-md: 0 8px 24px rgba(0,0,0,0.36);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Roboto', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: none; }
+    a { color: inherit; text-decoration: none; }
+    img { display: block; max-width: 100%; }
+    .hidden { display: none !important; }
+
+    /* Auth Screen */
+    .auth-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 28px 24px;
+      box-shadow: var(--shadow-lg);
+    }
+    .auth-logo {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background: var(--primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      margin: 0 auto 14px;
+      box-shadow: 0 8px 20px rgba(32, 185, 130, 0.3);
+    }
+
+    /* Admin Layout */
+    .admin-layout {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      width: var(--sidebar-w);
+      background: var(--card);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 60;
+      transform: translateX(-100%);
+      transition: transform 0.22s ease;
+    }
+    .sidebar.open { transform: translateX(0); }
+    @media (min-width: 960px) {
+      .sidebar { position: sticky; top: 0; height: 100vh; transform: none; flex-shrink: 0; }
+    }
+
+    .sidebar-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 55;
+      display: none;
+    }
+    .sidebar-backdrop.open { display: block; }
+    @media (min-width: 960px) {
+      .sidebar-backdrop { display: none !important; }
+    }
+
+    .sidebar-brand {
+      padding: 18px 18px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 17px;
+    }
+    .sidebar-nav {
+      flex: 1;
+      padding: 12px 10px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .side-link {
+      width: 100%;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+    .side-link:hover { background: var(--bg); color: var(--text); }
+    .side-link.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 700;
+    }
+    .side-badge {
+      margin-left: auto;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--error);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .main-area {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; }
+    .menu-toggle {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+    }
+    @media (min-width: 960px) { .menu-toggle { display: none; } }
+
+    .content-wrap {
+      padding: 18px 16px 40px;
+      max-width: 1240px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* Cards & Stats */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    @media (min-width: 640px) { .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .stat-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .stat-val { font-size: 22px; font-weight: 800; line-height: 1.1; }
+    .stat-lbl { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+    .panel-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 16px;
+    }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .panel-title { font-size: 16px; font-weight: 700; }
+
+    /* Form Controls & Buttons */
+    .form-group { margin-bottom: 14px; }
+    .form-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    .form-control {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 13px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+    }
+    .form-control:focus { border-color: var(--primary); background: var(--card); }
+    textarea.form-control { min-height: 90px; resize: vertical; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 560px) { .form-row { grid-template-columns: 1fr; } }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 42px;
+      padding: 0 16px;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      font-size: 13.5px;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-outline { background: var(--card); border: 1.5px solid var(--border); }
+    .btn-danger { background: var(--error); color: #fff; }
+    .btn-warn { background: var(--warning); color: #20252B; }
+    .btn-sm { min-height: 34px; padding: 0 11px; font-size: 12px; border-radius: 8px; }
+    .btn-block { width: 100%; }
+
+    .icon-btn {
+      min-width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 10px;
+      gap: 6px;
+    }
+
+    /* Filter Pills */
+    .tab-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      margin-bottom: 14px;
+    }
+    .tab-bar::-webkit-scrollbar { display: none; }
+    .tab-pill {
+      padding: 7px 14px;
+      min-height: 36px;
+      border-radius: var(--radius-pill);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 12.5px;
+      white-space: nowrap;
+    }
+    .tab-pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* Item List Rows */
+    .item-row {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--card);
+    }
+    @media (min-width: 720px) {
+      .item-row.horizontal { flex-direction: row; align-items: center; justify-content: space-between; }
+    }
+    .item-main { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+    .item-thumb {
+      width: 60px;
+      height: 60px;
+      border-radius: 12px;
+      object-fit: cover;
+      background: var(--bg);
+      flex-shrink: 0;
+    }
+    .item-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .badge {
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #fff;
+      display: inline-block;
+    }
+    .badge-approved { background: var(--primary); }
+    .badge-pending { background: #64748B; }
+    .badge-rejected, .badge-blocked, .badge-open { background: var(--error); }
+    .badge-sold { background: #20252B; }
+    .badge-featured { background: var(--warning); color: #20252B; }
+    .badge-urgent { background: #D97706; }
+    .badge-resolved { background: var(--primary); }
+    .badge-dismissed { background: var(--text-secondary); }
+
+    body.modal-open { overflow: hidden; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      inset: 0;
+      background: rgba(15, 20, 26, 0.62);
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow: hidden;
+    }
+    .modal-backdrop.open {
+      display: flex;
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-box {
+      position: relative;
+      z-index: 1001;
+      width: 100%;
+      max-width: 580px;
+      max-height: 90%;
+      max-height: 90dvh;
+      background: var(--card);
+      color: var(--text);
+      border-radius: 20px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-lg);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      flex: 1;
+      min-height: 0;
+      -webkit-overflow-scrolling: touch;
+    }
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      background: var(--card);
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      flex-shrink: 0;
+    }
+
+    /* Toast */
+    .toast-stack {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 1200;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+    }
+    .toast {
+      background: #20252B;
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .toast.success { background: #15845D; }
+    .toast.error { background: #C0392B; }
+    .toast.warning { background: #B9770E; }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <!-- TEMP_FB_DIAG_START (Remove this entire block after diagnosis) -->
+  <script>
+    (function () {
+      var DIAG_PANEL_ID = "fbDiagPanel";
+      var SHEET_SELECTOR = ".modal-box";
+      var TRIGGER_SELECTOR = "#openAdminFbConfigBtn, #adminConfigTopBtn";
+      var errors = [];
+      var lastTrigger = "none";
+      var origConsoleError = typeof console !== "undefined" && console.error ? console.error.bind(console) : null;
+
+      function pushErr(kind, msg) {
+        try {
+          var text = "[" + kind + "] " + String(msg || "Unknown error");
+          errors.push(text.slice(0, 400));
+          if (errors.length > 15) errors.shift();
+          var panel = document.getElementById(DIAG_PANEL_ID);
+          if (panel && panel.style.display !== "none") renderDiag(lastTrigger);
+        } catch (e) {}
+      }
+
+      window.addEventListener("error", function (e) {
+        var loc = e && e.filename ? " (" + e.filename.split("/").pop() + ":" + (e.lineno || 0) + ":" + (e.colno || 0) + ")" : "";
+        pushErr("error", (e && e.message ? e.message : "Script error") + loc);
+      }, true);
+
+      window.addEventListener("unhandledrejection", function (e) {
+        var reason = e && e.reason ? (e.reason.message || String(e.reason)) : "Unhandled rejection";
+        pushErr("promise", reason);
+      });
+
+      if (origConsoleError) {
+        console.error = function () {
+          try {
+            var parts = [];
+            for (var i = 0; i < arguments.length; i++) {
+              var a = arguments[i];
+              parts.push(a && a.message ? a.message : String(a));
+            }
+            pushErr("console.error", parts.join(" "));
+          } catch (e) {}
+          return origConsoleError.apply(console, arguments);
+        };
+      }
+
+      function ensurePanel() {
+        var panel = document.getElementById(DIAG_PANEL_ID);
+        if (panel) return panel;
+        panel = document.createElement("div");
+        panel.id = DIAG_PANEL_ID;
+        panel.setAttribute("role", "region");
+        panel.setAttribute("aria-label", "Firebase Modal Diagnostics");
+        panel.style.cssText = [
+          "position:fixed",
+          "top:8px",
+          "left:8px",
+          "right:8px",
+          "max-height:76vh",
+          "z-index:2147483647",
+          "display:none",
+          "flex-direction:column",
+          "background:#0F172A",
+          "color:#F8FAFC",
+          "border:2px solid #20B982",
+          "border-radius:12px",
+          "box-shadow:0 16px 40px rgba(0,0,0,0.65)",
+          "font-family:monospace",
+          "font-size:11px",
+          "line-height:1.38",
+          "pointer-events:auto",
+          "overflow:hidden"
+        ].join(";");
+
+        var bar = document.createElement("div");
+        bar.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:#1E293B;border-bottom:1px solid #334155;flex-shrink:0;";
+
+        var title = document.createElement("strong");
+        title.textContent = "TEMP Modal Diagnostics (admin.html)";
+        title.style.cssText = "font-size:12px;color:#34D399;";
+
+        var btns = document.createElement("div");
+        btns.style.cssText = "display:flex;gap:6px;flex-shrink:0;";
+
+        var refreshBtn = document.createElement("button");
+        refreshBtn.type = "button";
+        refreshBtn.textContent = "Refresh";
+        refreshBtn.style.cssText = "min-height:36px;padding:0 10px;border-radius:8px;background:#334155;color:#F8FAFC;font-weight:700;font-size:11px;border:1px solid #475569;";
+        refreshBtn.addEventListener("click", function () { renderDiag(lastTrigger + " (manual refresh)"); });
+
+        var closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.id = "fbDiagCloseBtn";
+        closeBtn.textContent = "Close";
+        closeBtn.style.cssText = "min-height:36px;padding:0 12px;border-radius:8px;background:#DC2626;color:#FFFFFF;font-weight:700;font-size:11px;border:none;";
+        closeBtn.addEventListener("click", function () { panel.style.display = "none"; });
+
+        btns.appendChild(refreshBtn);
+        btns.appendChild(closeBtn);
+        bar.appendChild(title);
+        bar.appendChild(btns);
+
+        var pre = document.createElement("pre");
+        pre.id = "fbDiagOutput";
+        pre.style.cssText = "margin:0;padding:10px;overflow-y:auto;white-space:pre-wrap;word-break:break-word;flex:1;min-height:0;-webkit-overflow-scrolling:touch;color:#E2E8F0;";
+
+        panel.appendChild(bar);
+        panel.appendChild(pre);
+        (document.body || document.documentElement).appendChild(panel);
+        return panel;
+      }
+
+      function describeEl(el, label, vw, vh) {
+        if (!el) return label + ": NOT FOUND IN DOM";
+        var cs = window.getComputedStyle(el);
+        var r = el.getBoundingClientRect();
+        var bf = cs.getPropertyValue("backdrop-filter") || cs.getPropertyValue("-webkit-backdrop-filter") || "none";
+        var wbf = cs.getPropertyValue("-webkit-backdrop-filter") || "none";
+        var inVp = "NO";
+        var reason = [];
+        if (r.width <= 0 || r.height <= 0) reason.push("zero size");
+        if (r.bottom <= 0) reason.push("above top");
+        if (r.top >= vh) reason.push("below bottom");
+        if (r.right <= 0) reason.push("left of screen");
+        if (r.left >= vw) reason.push("right of screen");
+        if (reason.length === 0) {
+          var fully = r.top >= 0 && r.left >= 0 && r.bottom <= vh && r.right <= vw;
+          inVp = fully ? "YES (fully inside)" : "YES (partially inside)";
+        } else {
+          inVp = "NO (" + reason.join(", ") + ")";
+        }
+        return [
+          label + ":",
+          "  className: " + (el.className || "(none)"),
+          "  display: " + cs.display + " | visibility: " + cs.visibility + " | opacity: " + cs.opacity,
+          "  position: " + cs.position + " | z-index: " + cs.zIndex,
+          "  transform: " + cs.transform + " | overflow: " + cs.overflow,
+          "  bg: " + cs.backgroundColor,
+          "  backdrop-filter: " + bf + " | webkit: " + wbf,
+          "  rect: T=" + Math.round(r.top) + " R=" + Math.round(r.right) + " B=" + Math.round(r.bottom) + " L=" + Math.round(r.left) + " W=" + Math.round(r.width) + " H=" + Math.round(r.height),
+          "  offset: " + el.offsetWidth + "x" + el.offsetHeight,
+          "  inViewport: " + inVp
+        ].join("\n");
+      }
+
+      function describeMini(el, label) {
+        if (!el) return "  " + label + ": NOT FOUND";
+        var cs = window.getComputedStyle(el);
+        var r = el.getBoundingClientRect();
+        return "  " + label + ": disp=" + cs.display + " off=" + el.offsetWidth + "x" + el.offsetHeight + " rectT=" + Math.round(r.top) + " rectB=" + Math.round(r.bottom);
+      }
+
+      function describeHit(x, y) {
+        var el = document.elementFromPoint(x, y);
+        if (!el) return "null";
+        var id = el.id ? "#" + el.id : "";
+        var cls = el.className && typeof el.className === "string" ? "." + el.className.trim().replace(/\s+/g, ".") : "";
+        return el.tagName.toLowerCase() + id + cls;
+      }
+
+      function renderDiag(triggerLabel) {
+        var panel = ensurePanel();
+        var pre = document.getElementById("fbDiagOutput");
+        var vw = window.innerWidth || document.documentElement.clientWidth || 0;
+        var vh = window.innerHeight || document.documentElement.clientHeight || 0;
+        var vv = window.visualViewport ? (Math.round(window.visualViewport.width) + "x" + Math.round(window.visualViewport.height) + " top=" + Math.round(window.visualViewport.offsetTop)) : "n/a";
+
+        var backdrop = document.getElementById("modalBackdrop");
+        var sheet = document.querySelector(SHEET_SELECTOR);
+
+        var prevDisp = panel.style.display;
+        panel.style.display = "none";
+        var centerHit = describeHit(Math.round(vw / 2), Math.round(vh / 2));
+        var sheetHit = "n/a";
+        if (sheet) {
+          var sr = sheet.getBoundingClientRect();
+          if (sr.width > 0 && sr.height > 0) {
+            var sx = Math.max(0, Math.min(vw - 1, Math.round(sr.left + sr.width / 2)));
+            var sy = Math.max(0, Math.min(vh - 1, Math.round(sr.top + sr.height / 2)));
+            sheetHit = "(" + sx + "," + sy + ") -> " + describeHit(sx, sy);
+          } else {
+            sheetHit = "sheet has zero size";
+          }
+        }
+        panel.style.display = prevDisp;
+
+        var lines = [
+          "build: diag-v1 | time: " + new Date().toLocaleTimeString(),
+          "trigger: " + triggerLabel,
+          "viewport: inner=" + vw + "x" + vh + " client=" + document.documentElement.clientWidth + "x" + document.documentElement.clientHeight + " scrollY=" + Math.round(window.scrollY || 0) + " dpr=" + (window.devicePixelRatio || 1),
+          "visualViewport: " + vv,
+          "DOM counts: #modalBackdrop=" + document.querySelectorAll("#modalBackdrop").length + " | " + SHEET_SELECTOR + "=" + document.querySelectorAll(SHEET_SELECTOR).length,
+          "body.className: " + (document.body.className || "(none)"),
+          "",
+          describeEl(backdrop, "#modalBackdrop", vw, vh),
+          "",
+          describeEl(sheet, SHEET_SELECTOR, vw, vh),
+          "",
+          "children:",
+          describeMini(document.querySelector(".modal-header"), ".modal-header"),
+          describeMini(document.getElementById("modalBody"), "#modalBody"),
+          describeMini(document.getElementById("modalFooter"), "#modalFooter"),
+          "",
+          "hitTest(screenCenter): " + centerHit,
+          "hitTest(sheetCenter): " + sheetHit,
+          "",
+          "JS Errors (" + errors.length + "):",
+          errors.length ? errors.map(function (e, i) { return "  " + (i + 1) + ". " + e; }).join("\n") : "  None captured"
+        ];
+
+        pre.textContent = lines.join("\n");
+        panel.style.display = "flex";
+      }
+
+      document.addEventListener("click", function (e) {
+        var target = e.target;
+        if (!target || typeof target.closest !== "function") return;
+        if (target.closest("#" + DIAG_PANEL_ID)) return;
+        var btn = target.closest(TRIGGER_SELECTOR);
+        if (!btn) return;
+        lastTrigger = (btn.id ? "#" + btn.id : btn.tagName.toLowerCase()) + ' "' + (btn.textContent || "").trim().slice(0, 32) + '"';
+        setTimeout(function () { renderDiag(lastTrigger + " [0ms]"); }, 0);
+        setTimeout(function () { renderDiag(lastTrigger + " [300ms]"); }, 300);
+      }, true);
+    })();
+  </script>
+  <!-- TEMP_FB_DIAG_END -->
+
+  <!-- ADMIN LOGIN SCREEN -->
+  <section class="auth-screen" id="adminAuthScreen">
+    <div class="auth-card">
+      <div class="auth-logo"><i class="fa-solid fa-shield-halved"></i></div>
+      <h1 style="text-align:center;font-size:21px;font-weight:800;margin-bottom:4px;">ReStore Admin Panel</h1>
+      <p style="text-align:center;font-size:13px;color:var(--text-secondary);margin-bottom:20px;">
+        Authorized administrators only. Role verified via Firebase Realtime Database.
+      </p>
+
+      <div id="fbConfigStatusBox" style="margin-bottom:14px;"></div>
+
+      <form id="adminLoginForm">
+        <div class="form-group">
+          <label class="form-label" for="adminEmail">Admin Email *</label>
+          <input class="form-control" id="adminEmail" type="email" required placeholder="admin@yourdomain.com" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="adminPassword">Password *</label>
+          <input class="form-control" id="adminPassword" type="password" required placeholder="••••••••" />
+        </div>
+        <button class="btn btn-primary btn-block" id="adminLoginBtn" type="submit">
+          <i class="fa-solid fa-right-to-bracket"></i> Sign In to Dashboard
+        </button>
+      </form>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--border);font-size:12.5px;">
+        <button class="btn btn-outline btn-sm" id="openAdminFbConfigBtn" type="button"><i class="fa-solid fa-plug"></i> Firebase Config</button>
+        <a href="index.html" style="color:var(--primary);font-weight:600;"><i class="fa-solid fa-store"></i> User Marketplace</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ADMIN DASHBOARD SHELL -->
+  <div class="admin-layout hidden" id="adminDashboardShell">
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+    <aside class="sidebar" id="adminSidebar">
+      <div class="sidebar-brand">
+        <div class="brand-icon"><i class="fa-solid fa-bag-shopping"></i></div>
+        <div>
+          <div style="font-weight:900;font-size:16px;">ReStore <span style="color:var(--primary)">Admin</span></div>
+          <div style="font-size:11px;color:var(--text-secondary);" id="adminUidLabel">Verified Admin</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="side-link active" data-sec="dashboard" type="button"><i class="fa-solid fa-chart-pie"></i> Dashboard</button>
+        <button class="side-link" data-sec="products" type="button"><i class="fa-solid fa-boxes-stacked"></i> Products <span class="side-badge hidden" id="sidePendingBadge">0</span></button>
+        <button class="side-link" data-sec="users" type="button"><i class="fa-solid fa-users"></i> Users</button>
+        <button class="side-link" data-sec="categories" type="button"><i class="fa-solid fa-layer-group"></i> Categories</button>
+        <button class="side-link" data-sec="banners" type="button"><i class="fa-solid fa-images"></i> Banners</button>
+        <button class="side-link" data-sec="reports" type="button"><i class="fa-solid fa-flag"></i> Reports <span class="side-badge hidden" id="sideReportsBadge">0</span></button>
+        <button class="side-link" data-sec="settings" type="button"><i class="fa-solid fa-gear"></i> App Settings</button>
+      </nav>
+
+      <div style="padding:12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
+        <a class="btn btn-outline btn-sm" href="index.html"><i class="fa-solid fa-arrow-up-right-from-square"></i> Open Marketplace</a>
+        <button class="btn btn-danger btn-sm" id="adminLogoutBtn" type="button"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="sidebarToggleBtn" type="button" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
+          <h2 style="font-size:17px;font-weight:800;" id="sectionHeading">Dashboard</h2>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button class="icon-btn" id="adminThemeBtn" type="button" aria-label="Toggle Theme"><i class="fa-solid fa-moon" id="adminThemeIcon"></i></button>
+          <button class="icon-btn" id="adminConfigTopBtn" type="button" aria-label="Firebase Config"><i class="fa-solid fa-database"></i></button>
+        </div>
+      </header>
+
+      <main class="content-wrap" id="adminMainContent"></main>
+    </div>
+  </div>
+
+  <!-- MODAL -->
+  <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-hidden="true">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 style="font-size:16px;font-weight:700;" id="modalTitle">Modal</h3>
+        <button class="icon-btn" id="modalCloseBtn" type="button"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-footer hidden" id="modalFooter"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getDatabase, ref, get, set, push, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDmtl3rH-GcMPDy35u_7HCB6q5gp2bkTUs",
+      authDomain: "restore-7092.firebaseapp.com",
+      databaseURL: "https://restore-7092-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "restore-7092",
+      storageBucket: "restore-7092.firebasestorage.app",
+      messagingSenderId: "663356530655",
+      appId: "1:663356530655:web:91fa28221aaa7d2ad6ee6a"
+    };
+
+    const STORAGE_KEYS = {
+      FIREBASE_CFG: "rebuy_firebase_config",
+      THEME: "rebuy_admin_theme"
+    };
+
+    const DEFAULT_CATEGORIES_SEED = [
+      { id: "mobiles", name: "Mobiles", nameHi: "मोबाइल", icon: "fa-mobile-screen-button", subs: ["Smartphones", "Feature Phones", "Tablets", "Mobile Accessories"] },
+      { id: "electronics", name: "Electronics", nameHi: "इलेक्ट्रॉनिक्स", icon: "fa-laptop", subs: ["Laptops", "Cameras", "TV & Audio", "Gaming Consoles", "Computer Parts"] },
+      { id: "cars", name: "Cars", nameHi: "कारें", icon: "fa-car", subs: ["Hatchback", "Sedan", "SUV", "EV & Hybrid", "Car Accessories"] },
+      { id: "bikes", name: "Bikes", nameHi: "बाइक", icon: "fa-motorcycle", subs: ["Motorcycles", "Scooters", "Bicycles", "Spare Parts"] },
+      { id: "furniture", name: "Furniture", nameHi: "फर्नीचर", icon: "fa-couch", subs: ["Sofa & Living", "Beds & Wardrobes", "Office Furniture", "Dining Sets"] },
+      { id: "fashion", name: "Fashion", nameHi: "फैशन", icon: "fa-shirt", subs: ["Men's Wear", "Women's Wear", "Footwear", "Watches & Bags"] },
+      { id: "home_appliances", name: "Home Appliances", nameHi: "घरेलू उपकरण", icon: "fa-blender", subs: ["Refrigerators", "Washing Machines", "AC & Coolers", "Kitchen Appliances"] },
+      { id: "books_education", name: "Books & Education", nameHi: "किताबें व शिक्षा", icon: "fa-book-open", subs: ["Academic Books", "Novels", "Competitive Exams", "Stationery"] },
+      { id: "sports_hobbies", name: "Sports & Hobbies", nameHi: "खेल व शौक", icon: "fa-dumbbell", subs: ["Gym & Fitness", "Musical Instruments", "Cricket & Sports", "Collectibles"] },
+      { id: "properties", name: "Properties", nameHi: "प्रॉपर्टी", icon: "fa-building", subs: ["For Sale: Houses", "For Rent: Apartments", "Commercial", "PG & Hostels"] },
+      { id: "jobs", name: "Jobs", nameHi: "नौकरियां", icon: "fa-briefcase", subs: ["IT & Tech", "Sales & Marketing", "Delivery & Driver", "Part-Time"] },
+      { id: "other_products", name: "Other Products", nameHi: "अन्य उत्पाद", icon: "fa-box-open", subs: ["Pet Supplies", "Industrial Tools", "Art & Decor", "Miscellaneous"] }
+    ];
+
+    const FALLBACK_SVG = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#E8ECEF"/><text x="100" y="105" font-family="sans-serif" font-size="13" fill="#89939E" text-anchor="middle">No Image</text></svg>`
+    );
+
+    const state = {
+      firebaseReady: false,
+      firebaseConnected: false,
+      app: null,
+      auth: null,
+      db: null,
+      adminUser: null,
+      section: "dashboard",
+      theme: localStorage.getItem(STORAGE_KEYS.THEME) || "light",
+      productFilter: "all",
+      productQuery: "",
+      userQuery: "",
+      reportFilter: "open",
+      users: [],
+      products: [],
+      categories: [],
+      subcategories: [],
+      banners: [],
+      reports: [],
+      settings: {
+        appName: "ReStore",
+        logoUrl: "",
+        supportEmail: "",
+        supportPhone: "",
+        defaultLocation: "All Cities",
+        defaultLanguage: "en",
+        autoApproveAds: false,
+        announcement: ""
+      },
+      authUnsub: null,
+      connUnsub: null,
+      listeners: []
+    };
+
+    /* =========================================================
+       HELPERS & SECURITY
+       ========================================================= */
+    function escapeHtml(val) {
+      if (val === null || val === undefined) return "";
+      return String(val).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    function isValidHttpsUrl(url) {
+      if (typeof url !== "string") return false;
+      const t = url.trim();
+      if (!t || t.length > 1000) return false;
+      try {
+        const u = new URL(t);
+        return u.protocol === "https:" && Boolean(u.hostname);
+      } catch { return false; }
+    }
+
+    function safeImgUrl(url) {
+      return isValidHttpsUrl(url) ? url.trim() : FALLBACK_SVG;
+    }
+
+    function formatPrice(n) {
+      return "₹" + (Number(n) || 0).toLocaleString("en-IN");
+    }
+
+    function showToast(msg, type = "info") {
+      const stack = document.getElementById("toastStack");
+      const el = document.createElement("div");
+      el.className = `toast ${type}`;
+      el.innerHTML = `<i class="fa-solid ${type === "success" ? "fa-circle-check" : type === "error" ? "fa-circle-exclamation" : "fa-circle-info"}"></i><span>${escapeHtml(msg)}</span>`;
+      stack.appendChild(el);
+      setTimeout(() => el.remove(), 3400);
+    }
+
+    function getSavedConfig() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.FIREBASE_CFG);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && isConfigValid(parsed)) return parsed;
+        }
+      } catch {}
+      return DEFAULT_FIREBASE_CONFIG;
+    }
+
+    function isValidDatabaseUrl(url) {
+      if (typeof url !== "string") return false;
+      const trimmed = url.trim().replace(/\/+$/, "");
+      if (!trimmed || trimmed.includes("YOUR_")) return false;
+      try {
+        const parsed = new URL(trimmed);
+        return parsed.protocol === "https:" &&
+          (parsed.hostname.endsWith(".firebaseio.com") || parsed.hostname.endsWith(".firebasedatabase.app"));
+      } catch { return false; }
+    }
+
+    function isConfigValid(cfg) {
+      if (!cfg || typeof cfg !== "object") return false;
+      const hasApiKey = typeof cfg.apiKey === "string" && cfg.apiKey.trim().length >= 10 && !cfg.apiKey.includes("YOUR_");
+      const hasAuthDomain = typeof cfg.authDomain === "string" && cfg.authDomain.includes(".") && !cfg.authDomain.includes("YOUR_");
+      const hasDbUrl = isValidDatabaseUrl(cfg.databaseURL);
+      const hasProjectId = typeof cfg.projectId === "string" && cfg.projectId.trim().length >= 3 && !cfg.projectId.includes("YOUR_");
+      const hasAppId = typeof cfg.appId === "string" && cfg.appId.includes(":") && !cfg.appId.includes("YOUR_");
+      return hasApiKey && hasAuthDomain && hasDbUrl && hasProjectId && hasAppId;
+    }
+
+    function parseFirebaseConfigInput(raw) {
+      if (typeof raw !== "string") return null;
+      let text = raw.trim();
+      const firstBrace = text.indexOf("{");
+      const lastBrace = text.lastIndexOf("}");
+      if (firstBrace === -1 || lastBrace <= firstBrace) return null;
+      text = text.slice(firstBrace, lastBrace + 1);
+      try {
+        const parsed = JSON.parse(text);
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+      } catch {}
+      try {
+        const normalized = text
+          .replace(/(^|[\r\n])\s*\/\/[^\n\r]*/g, "$1")
+          .replace(/\/\*[\s\S]*?\*\//g, "")
+          .replace(/([\{,]\s*)([a-zA-Z_][a-zA-Z0-9_]*)\s*:/g, '$1"$2":')
+          .replace(/'([^'\\]*(?:\\.[^'\\]*)*)'/g, '"$1"')
+          .replace(/,\s*([}\]])/g, "$1");
+        const parsed = JSON.parse(normalized);
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+      } catch { return null; }
+    }
+
+    /* =========================================================
+       MODAL ENGINE
+       ========================================================= */
+    const modalBackdrop = document.getElementById("modalBackdrop");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalBody = document.getElementById("modalBody");
+    const modalFooter = document.getElementById("modalFooter");
+
+    function openModal({ title, bodyHtml, footerHtml = "", onOpen = null }) {
+      modalTitle.textContent = title;
+      modalBody.innerHTML = bodyHtml;
+      modalBody.scrollTop = 0;
+      if (footerHtml) {
+        modalFooter.innerHTML = footerHtml;
+        modalFooter.classList.remove("hidden");
+      } else {
+        modalFooter.innerHTML = "";
+        modalFooter.classList.add("hidden");
+      }
+      modalBackdrop.classList.add("open");
+      modalBackdrop.setAttribute("aria-hidden", "false");
+      document.body.classList.add("modal-open");
+      if (typeof onOpen === "function") {
+        try {
+          onOpen();
+        } catch (err) {
+          console.error("Modal onOpen error:", err);
+          showToast("Unable to initialize dialog controls.", "error");
+        }
+      }
+    }
+    function closeModal() {
+      modalBackdrop.classList.remove("open");
+      modalBackdrop.setAttribute("aria-hidden", "true");
+      document.body.classList.remove("modal-open");
+    }
+    document.getElementById("modalCloseBtn").addEventListener("click", closeModal);
+    modalBackdrop.addEventListener("click", (e) => { if (e.target === modalBackdrop) closeModal(); });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && modalBackdrop.classList.contains("open")) {
+        closeModal();
+      }
+    });
+
+    /* =========================================================
+       THEME & SIDEBAR
+       ========================================================= */
+    function applyTheme() {
+      document.documentElement.setAttribute("data-theme", state.theme);
+      document.getElementById("adminThemeIcon").className = state.theme === "dark" ? "fa-solid fa-sun" : "fa-solid fa-moon";
+      localStorage.setItem(STORAGE_KEYS.THEME, state.theme);
+    }
+    document.getElementById("adminThemeBtn").addEventListener("click", () => {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      applyTheme();
+    });
+
+    const sidebar = document.getElementById("adminSidebar");
+    const sidebarBackdrop = document.getElementById("sidebarBackdrop");
+    document.getElementById("sidebarToggleBtn").addEventListener("click", () => {
+      sidebar.classList.toggle("open");
+      sidebarBackdrop.classList.toggle("open");
+    });
+    sidebarBackdrop.addEventListener("click", () => {
+      sidebar.classList.remove("open");
+      sidebarBackdrop.classList.remove("open");
+    });
+
+    document.querySelectorAll(".side-link").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.section = btn.dataset.sec;
+        document.querySelectorAll(".side-link").forEach(b => b.classList.toggle("active", b === btn));
+        document.getElementById("sectionHeading").textContent = btn.textContent.replace(/\d+$/, "").trim();
+        sidebar.classList.remove("open");
+        sidebarBackdrop.classList.remove("open");
+        renderCurrentSection();
+      });
+    });
+
+    /* =========================================================
+       FIREBASE INIT & ADMIN ROLE VERIFICATION
+       ========================================================= */
+    function detachDataListeners() {
+      state.listeners.forEach(u => { try { u(); } catch {} });
+      state.listeners = [];
+    }
+
+    function detachAllListeners() {
+      if (state.authUnsub) {
+        try { state.authUnsub(); } catch {}
+        state.authUnsub = null;
+      }
+      if (state.connUnsub) {
+        try { state.connUnsub(); } catch {}
+        state.connUnsub = null;
+      }
+      detachDataListeners();
+    }
+
+    function openFirebaseConfigModal() {
+      const cfg = getSavedConfig();
+      openModal({
+        title: "Firebase Configuration",
+        bodyHtml: `
+          <div class="form-group">
+            <label class="form-label">Paste Firebase Config JSON</label>
+            <textarea class="form-control" id="admFbPaste" placeholder='{"apiKey":"...","authDomain":"restore-7092.firebaseapp.com","databaseURL":"https://...","projectId":"restore-7092","messagingSenderId":"...","appId":"..."}'></textarea>
+          </div>
+          <div class="form-group"><label class="form-label">API Key *</label><input class="form-control" id="admApiKey" value="${escapeHtml(cfg.apiKey || "")}" /></div>
+          <div class="form-group"><label class="form-label">Auth Domain *</label><input class="form-control" id="admAuthDomain" value="${escapeHtml(cfg.authDomain || "")}" /></div>
+          <div class="form-group"><label class="form-label">Database URL *</label><input class="form-control" id="admDbUrl" value="${escapeHtml(cfg.databaseURL || "")}" /></div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Project ID *</label><input class="form-control" id="admProjId" value="${escapeHtml(cfg.projectId || "")}" /></div>
+            <div class="form-group"><label class="form-label">App ID *</label><input class="form-control" id="admAppId" value="${escapeHtml(cfg.appId || "")}" /></div>
+          </div>
+          <div class="form-group"><label class="form-label">Messaging Sender ID (Optional)</label><input class="form-control" id="admSenderId" value="${escapeHtml(cfg.messagingSenderId || "")}" /></div>
+        `,
+        footerHtml: `<button class="btn btn-primary" id="saveAdmFbBtn" type="button">Save &amp; Connect</button>`,
+        onOpen: () => {
+          document.getElementById("admFbPaste").addEventListener("input", (e) => {
+            const parsed = parseFirebaseConfigInput(e.target.value);
+            if (parsed) {
+              if (parsed.apiKey) document.getElementById("admApiKey").value = parsed.apiKey;
+              if (parsed.authDomain) document.getElementById("admAuthDomain").value = parsed.authDomain;
+              if (parsed.databaseURL) document.getElementById("admDbUrl").value = parsed.databaseURL;
+              if (parsed.projectId) document.getElementById("admProjId").value = parsed.projectId;
+              if (parsed.appId) document.getElementById("admAppId").value = parsed.appId;
+              if (parsed.messagingSenderId) document.getElementById("admSenderId").value = parsed.messagingSenderId;
+            }
+          });
+          document.getElementById("saveAdmFbBtn").addEventListener("click", () => {
+            const newCfg = {
+              apiKey: document.getElementById("admApiKey").value.trim(),
+              authDomain: document.getElementById("admAuthDomain").value.trim(),
+              databaseURL: document.getElementById("admDbUrl").value.trim().replace(/\/+$/, ""),
+              projectId: document.getElementById("admProjId").value.trim(),
+              messagingSenderId: document.getElementById("admSenderId").value.trim(),
+              appId: document.getElementById("admAppId").value.trim()
+            };
+            if (!isConfigValid(newCfg)) {
+              showToast("Provide valid API Key, Auth Domain, Project ID, App ID, and HTTPS Firebase Database URL.", "error");
+              return;
+            }
+            localStorage.setItem(STORAGE_KEYS.FIREBASE_CFG, JSON.stringify(newCfg));
+            closeModal();
+            initFirebase();
+          });
+        }
+      });
+    }
+
+    document.getElementById("openAdminFbConfigBtn").addEventListener("click", openFirebaseConfigModal);
+    document.getElementById("adminConfigTopBtn").addEventListener("click", openFirebaseConfigModal);
+
+    function setAdminConnectionStatus(kind, text) {
+      const statusEl = document.getElementById("fbConfigStatusBox");
+      if (kind === "connected") {
+        statusEl.innerHTML = `<div style="padding:8px 12px;border-radius:10px;background:var(--primary-soft);font-size:12px;"><i class="fa-solid fa-circle-check" style="color:var(--primary)"></i> ${escapeHtml(text)}</div>`;
+      } else if (kind === "connecting") {
+        statusEl.innerHTML = `<div style="padding:8px 12px;border-radius:10px;background:rgba(245,166,35,0.14);color:var(--text);font-size:12px;"><i class="fa-solid fa-spinner fa-spin" style="color:var(--warning)"></i> ${escapeHtml(text)}</div>`;
+      } else {
+        statusEl.innerHTML = `<div style="padding:10px 12px;border-radius:10px;background:rgba(231,76,60,0.12);color:var(--text);font-size:12.5px;"><i class="fa-solid fa-triangle-exclamation" style="color:var(--error)"></i> ${escapeHtml(text)}</div>`;
+      }
+    }
+
+    async function initFirebase() {
+      detachAllListeners();
+      state.firebaseReady = false;
+      state.firebaseConnected = false;
+      const cfg = getSavedConfig();
+
+      if (!isConfigValid(cfg)) {
+        setAdminConnectionStatus("error", "Firebase is not fully configured yet. Click Firebase Config below to connect restore-7092.");
+        return;
+      }
+
+      setAdminConnectionStatus("connecting", `Connecting to ${cfg.projectId}...`);
+
+      try {
+        for (const a of getApps()) await deleteApp(a);
+        state.app = initializeApp(cfg);
+        state.auth = getAuth(state.app);
+        state.db = getDatabase(state.app);
+        state.firebaseReady = true;
+
+        // Verify live RTDB connection before displaying Connected
+        state.connUnsub = onValue(ref(state.db, ".info/connected"), (snap) => {
+          const connected = Boolean(snap.val());
+          state.firebaseConnected = connected;
+          if (connected) {
+            setAdminConnectionStatus("connected", `Connected to ${cfg.projectId}`);
+          } else {
+            setAdminConnectionStatus("connecting", `Waiting for Realtime Database connection (${cfg.projectId})...`);
+          }
+        }, (err) => {
+          state.firebaseConnected = false;
+          setAdminConnectionStatus("error", `Database connection error: ${err.message}`);
+        });
+
+        // Kept separately in state.authUnsub so logout never breaks re-login!
+        state.authUnsub = onAuthStateChanged(state.auth, async (user) => {
+          detachDataListeners();
+          if (!user) {
+            showLoginScreen();
+            return;
+          }
+          await verifyAdminRole(user);
+        });
+      } catch (err) {
+        state.firebaseReady = false;
+        state.firebaseConnected = false;
+        setAdminConnectionStatus("error", `Firebase init failed: ${err.message}`);
+        showToast("Firebase init failed: " + err.message, "error");
+      }
+    }
+
+    async function verifyAdminRole(user) {
+      detachDataListeners();
+      try {
+        const snap = await get(ref(state.db, `admins/${user.uid}`));
+        const roleData = snap.val();
+        if (!snap.exists() || roleData?.role !== "admin" || roleData?.active !== true) {
+          await signOut(state.auth);
+          showLoginScreen();
+          showToast("Unauthorized: This account does not have active admin privileges in /admins/{uid}.", "error");
+          return;
+        }
+        state.adminUser = user;
+        document.getElementById("adminUidLabel").textContent = user.email || user.uid;
+        document.getElementById("adminAuthScreen").classList.add("hidden");
+        document.getElementById("adminDashboardShell").classList.remove("hidden");
+        attachAdminDataListeners();
+      } catch (err) {
+        await signOut(state.auth);
+        showLoginScreen();
+        showToast("Admin verification failed: " + err.message, "error");
+      }
+    }
+
+    function showLoginScreen() {
+      state.adminUser = null;
+      document.getElementById("adminDashboardShell").classList.add("hidden");
+      document.getElementById("adminAuthScreen").classList.remove("hidden");
+    }
+
+    document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!state.firebaseReady) {
+        showToast("Configure Firebase first.", "warning");
+        openFirebaseConfigModal();
+        return;
+      }
+      const email = document.getElementById("adminEmail").value.trim();
+      const pass = document.getElementById("adminPassword").value;
+      const btn = document.getElementById("adminLoginBtn");
+      btn.disabled = true;
+      try {
+        await signInWithEmailAndPassword(state.auth, email, pass);
+      } catch (err) {
+        showToast("Login failed: " + err.message, "error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("adminLogoutBtn").addEventListener("click", async () => {
+      // Only detach data listeners; keep state.authUnsub alive for re-login!
+      detachDataListeners();
+      await signOut(state.auth);
+      showLoginScreen();
+      showToast("Logged out of Admin Panel.", "info");
+    });
+
+    /* =========================================================
+       REALTIME DATA LISTENERS FOR ADMIN
+       ========================================================= */
+    function watchPath(path, handler) {
+      const r = ref(state.db, path);
+      const u = onValue(r, handler, (err) => showToast(`Permission error on ${path}: ${err.message}`, "error"));
+      state.listeners.push(u);
+    }
+
+    function attachAdminDataListeners() {
+      watchPath("users", (snap) => {
+        const val = snap.val() || {};
+        state.users = Object.entries(val).map(([id, u]) => ({ id, ...u })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderIfVisible(["dashboard", "users"]);
+      });
+
+      watchPath("products", (snap) => {
+        const val = snap.val() || {};
+        state.products = Object.entries(val).map(([id, p]) => ({ id, ...p })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        const pendingCount = state.products.filter(p => p.status === "pending").length;
+        const b = document.getElementById("sidePendingBadge");
+        b.textContent = pendingCount;
+        b.classList.toggle("hidden", pendingCount === 0);
+        renderIfVisible(["dashboard", "products"]);
+      });
+
+      watchPath("categories", (snap) => {
+        const val = snap.val() || {};
+        state.categories = Object.entries(val).map(([id, c]) => ({ id, ...c }));
+        renderIfVisible(["categories", "products"]);
+      });
+
+      watchPath("subcategories", (snap) => {
+        const val = snap.val() || {};
+        state.subcategories = Object.entries(val).map(([id, s]) => ({ id, ...s }));
+        renderIfVisible(["categories"]);
+      });
+
+      watchPath("banners", (snap) => {
+        const val = snap.val() || {};
+        state.banners = Object.entries(val).map(([id, b]) => ({ id, ...b }));
+        renderIfVisible(["banners"]);
+      });
+
+      watchPath("reports", (snap) => {
+        const val = snap.val() || {};
+        state.reports = Object.entries(val).map(([id, r]) => ({ id, ...r })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        const openCount = state.reports.filter(r => r.status === "open").length;
+        const b = document.getElementById("sideReportsBadge");
+        b.textContent = openCount;
+        b.classList.toggle("hidden", openCount === 0);
+        renderIfVisible(["dashboard", "reports"]);
+      });
+
+      watchPath("settings/app", (snap) => {
+        if (snap.exists()) state.settings = { ...state.settings, ...snap.val() };
+        renderIfVisible(["settings"]);
+      });
+
+      renderCurrentSection();
+    }
+
+    function renderIfVisible(sections) {
+      if (sections.includes(state.section)) renderCurrentSection();
+    }
+
+    function renderCurrentSection() {
+      const container = document.getElementById("adminMainContent");
+      if (state.section === "dashboard") renderDashboard(container);
+      else if (state.section === "products") renderProductsSection(container);
+      else if (state.section === "users") renderUsersSection(container);
+      else if (state.section === "categories") renderCategoriesSection(container);
+      else if (state.section === "banners") renderBannersSection(container);
+      else if (state.section === "reports") renderReportsSection(container);
+      else if (state.section === "settings") renderSettingsSection(container);
+    }
+
+    /* =========================================================
+       1. DASHBOARD
+       ========================================================= */
+    function renderDashboard(el) {
+      const totalUsers = state.users.length;
+      const blockedUsers = state.users.filter(u => u.blocked).length;
+      const totalProducts = state.products.length;
+      const activeAds = state.products.filter(p => p.status === "approved").length;
+      const pendingAds = state.products.filter(p => p.status === "pending").length;
+      const soldProducts = state.products.filter(p => p.status === "sold").length;
+      const featuredAds = state.products.filter(p => p.featured).length;
+      const reportedAds = state.reports.filter(r => r.status === "open").length;
+
+      const pendingList = state.products.filter(p => p.status === "pending").slice(0, 5);
+
+      el.innerHTML = `
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-users"></i></div><div><div class="stat-val">${totalUsers}</div><div class="stat-lbl">Total Users</div></div></div>
+          <div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-box"></i></div><div><div class="stat-val">${totalProducts}</div><div class="stat-lbl">Total Products</div></div></div>
+          <div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-circle-check"></i></div><div><div class="stat-val">${activeAds}</div><div class="stat-lbl">Active Ads</div></div></div>
+          <div class="stat-card"><div class="stat-icon" style="background:rgba(245,166,35,0.16);color:var(--warning)"><i class="fa-solid fa-hourglass-half"></i></div><div><div class="stat-val">${pendingAds}</div><div class="stat-lbl">Pending Ads</div></div></div>
+          <div class="stat-card"><div class="stat-icon" style="background:rgba(32,37,43,0.1);color:var(--text)"><i class="fa-solid fa-handshake"></i></div><div><div class="stat-val">${soldProducts}</div><div class="stat-lbl">Sold Products</div></div></div>
+          <div class="stat-card"><div class="stat-icon" style="background:rgba(245,166,35,0.16);color:var(--warning)"><i class="fa-solid fa-star"></i></div><div><div class="stat-val">${featuredAds}</div><div class="stat-lbl">Featured Ads</div></div></div>
+          <div class="stat-card"><div class="stat-icon" style="background:rgba(231,76,60,0.14);color:var(--error)"><i class="fa-solid fa-flag"></i></div><div><div class="stat-val">${reportedAds}</div><div class="stat-lbl">Open Reports</div></div></div>
+          <div class="stat-card"><div class="stat-icon" style="background:rgba(231,76,60,0.14);color:var(--error)"><i class="fa-solid fa-user-slash"></i></div><div><div class="stat-val">${blockedUsers}</div><div class="stat-lbl">Blocked Users</div></div></div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <h3 class="panel-title">Pending Approvals (${pendingAds})</h3>
+            <button class="btn btn-outline btn-sm" id="dashGoProducts" type="button">Manage All</button>
+          </div>
+          ${pendingList.length === 0 ? `<div class="empty-state">All listings reviewed! No pending ads right now.</div>` : pendingList.map(p => `
+            <div class="item-row horizontal">
+              <div class="item-main">
+                <img class="item-thumb" src="${safeImgUrl(p.images?.[0])}" onerror="this.src='${FALLBACK_SVG}'" />
+                <div style="min-width:0;">
+                  <div style="font-weight:700;">${escapeHtml(p.title)}</div>
+                  <div style="font-size:12.5px;color:var(--text-secondary);">${formatPrice(p.price)} · ${escapeHtml(p.location || "")} · by ${escapeHtml(p.sellerName || "User")}</div>
+                </div>
+              </div>
+              <div class="item-actions">
+                <button class="btn btn-primary btn-sm dash-approve" data-id="${escapeHtml(p.id)}" type="button">Approve</button>
+                <button class="btn btn-danger btn-sm dash-reject" data-id="${escapeHtml(p.id)}" type="button">Reject</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+
+      document.getElementById("dashGoProducts").addEventListener("click", () => {
+        state.productFilter = "pending";
+        document.querySelector('.side-link[data-sec="products"]').click();
+      });
+      el.querySelectorAll(".dash-approve").forEach(b => b.addEventListener("click", () => updateProductStatus(b.dataset.id, "approved")));
+      el.querySelectorAll(".dash-reject").forEach(b => b.addEventListener("click", () => promptRejectProduct(b.dataset.id)));
+    }
+
+    /* =========================================================
+       2. PRODUCT MANAGEMENT
+       ========================================================= */
+    function renderProductsSection(el) {
+      const filters = ["all", "pending", "approved", "rejected", "sold", "featured", "urgent"];
+      const filtered = state.products.filter(p => {
+        if (state.productFilter === "featured" && !p.featured) return false;
+        else if (state.productFilter === "urgent" && !p.urgent) return false;
+        else if (!["all", "featured", "urgent"].includes(state.productFilter) && p.status !== state.productFilter) return false;
+
+        if (state.productQuery) {
+          const q = state.productQuery.toLowerCase();
+          return `${p.title || ""} ${p.sellerName || ""} ${p.location || ""} ${p.category || ""}`.toLowerCase().includes(q);
+        }
+        return true;
+      });
+
+      el.innerHTML = `
+        <div class="panel-card">
+          <div class="panel-header">
+            <h3 class="panel-title">Product Moderation (${filtered.length})</h3>
+            <input class="form-control" id="admProdSearch" style="max-width:260px;" placeholder="Search products or seller..." value="${escapeHtml(state.productQuery)}" />
+          </div>
+          <div class="tab-bar">
+            ${filters.map(f => `<button class="tab-pill prod-flt-btn ${state.productFilter === f ? "active" : ""}" data-f="${f}" type="button">${f.toUpperCase()}</button>`).join("")}
+          </div>
+          <div>
+            ${filtered.length === 0 ? `<div class="empty-state">No products match this filter.</div>` : filtered.map(p => `
+              <div class="item-row horizontal">
+                <div class="item-main">
+                  <img class="item-thumb" src="${safeImgUrl(p.images?.[0])}" onerror="this.src='${FALLBACK_SVG}'" />
+                  <div style="min-width:0;">
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+                      <span class="badge badge-${escapeHtml(p.status || "pending")}">${escapeHtml(p.status || "pending")}</span>
+                      ${p.featured ? `<span class="badge badge-featured">Featured</span>` : ""}
+                      ${p.urgent ? `<span class="badge badge-urgent">Urgent</span>` : ""}
+                    </div>
+                    <div style="font-weight:700;">${escapeHtml(p.title)}</div>
+                    <div style="font-size:12.5px;color:var(--text-secondary);">${formatPrice(p.price)} · ${escapeHtml(p.category)} · ${escapeHtml(p.location || "")} · Seller: ${escapeHtml(p.sellerName || p.sellerId)}</div>
+                  </div>
+                </div>
+                <div class="item-actions">
+                  ${p.status !== "approved" ? `<button class="btn btn-primary btn-sm p-approve" data-id="${escapeHtml(p.id)}" type="button">Approve</button>` : ""}
+                  ${p.status !== "rejected" ? `<button class="btn btn-outline btn-sm p-reject" data-id="${escapeHtml(p.id)}" type="button" style="color:var(--error)">Reject</button>` : ""}
+                  <button class="btn btn-outline btn-sm p-feat" data-id="${escapeHtml(p.id)}" type="button">${p.featured ? "Unfeature" : "Feature"}</button>
+                  <button class="btn btn-outline btn-sm p-urg" data-id="${escapeHtml(p.id)}" type="button">${p.urgent ? "Un-urgent" : "Urgent"}</button>
+                  <button class="btn btn-outline btn-sm p-edit" data-id="${escapeHtml(p.id)}" type="button"><i class="fa-solid fa-pen"></i></button>
+                  <button class="btn btn-danger btn-sm p-del" data-id="${escapeHtml(p.id)}" type="button"><i class="fa-solid fa-trash"></i></button>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+
+      document.getElementById("admProdSearch").addEventListener("input", (e) => {
+        state.productQuery = e.target.value;
+        renderProductsSection(el);
+      });
+      el.querySelectorAll(".prod-flt-btn").forEach(b => b.addEventListener("click", () => {
+        state.productFilter = b.dataset.f;
+        renderProductsSection(el);
+      }));
+      el.querySelectorAll(".p-approve").forEach(b => b.addEventListener("click", () => updateProductStatus(b.dataset.id, "approved")));
+      el.querySelectorAll(".p-reject").forEach(b => b.addEventListener("click", () => promptRejectProduct(b.dataset.id)));
+      el.querySelectorAll(".p-feat").forEach(b => b.addEventListener("click", async () => {
+        const p = state.products.find(x => x.id === b.dataset.id);
+        await update(ref(state.db, `products/${p.id}`), { featured: !p.featured });
+        showToast(p.featured ? "Removed from Featured." : "Marked as Featured!", "success");
+      }));
+      el.querySelectorAll(".p-urg").forEach(b => b.addEventListener("click", async () => {
+        const p = state.products.find(x => x.id === b.dataset.id);
+        await update(ref(state.db, `products/${p.id}`), { urgent: !p.urgent });
+        showToast(p.urgent ? "Removed Urgent flag." : "Marked as Urgent!", "success");
+      }));
+      el.querySelectorAll(".p-edit").forEach(b => b.addEventListener("click", () => openEditProductModal(b.dataset.id)));
+      el.querySelectorAll(".p-del").forEach(b => b.addEventListener("click", async () => {
+        if (!confirm("Permanently delete this listing?")) return;
+        await remove(ref(state.db, `products/${b.dataset.id}`));
+        showToast("Listing deleted.", "info");
+      }));
+    }
+
+    async function updateProductStatus(productId, status, reason = "") {
+      const p = state.products.find(x => x.id === productId);
+      if (!p) return;
+      try {
+        await update(ref(state.db, `products/${productId}`), {
+          status,
+          rejectionReason: reason,
+          moderatedAt: Date.now()
+        });
+        if (p.sellerId) {
+          await push(ref(state.db, `notifications/${p.sellerId}`), {
+            type: "ad_status",
+            title: status === "approved" ? "Your Ad is Live!" : "Ad Rejected",
+            body: status === "approved" ? `"${p.title}" has been approved.` : `"${p.title}" was rejected.${reason ? " Reason: " + reason : ""}`,
+            read: false,
+            createdAt: Date.now()
+          }).catch(() => {});
+        }
+        if (status === "approved") {
+          await push(ref(state.db, "alerts"), {
+            type: "new_ad",
+            productId,
+            title: `New Listing: ${p.title}`,
+            message: `${formatPrice(p.price)} in ${p.location || "India"}`,
+            createdAt: Date.now()
+          }).catch(() => {});
+        }
+        showToast(`Product marked as ${status}.`, "success");
+      } catch (err) {
+        showToast("Update failed: " + err.message, "error");
+      }
+    }
+
+    function promptRejectProduct(productId) {
+      openModal({
+        title: "Reject Advertisement",
+        bodyHtml: `
+          <div class="form-group">
+            <label class="form-label">Rejection Reason</label>
+            <input class="form-control" id="rejReasonInput" placeholder="e.g., Broken image URLs or prohibited item" />
+          </div>
+        `,
+        footerHtml: `<button class="btn btn-danger" id="confirmRejectBtn" type="button">Confirm Rejection</button>`,
+        onOpen: () => {
+          document.getElementById("confirmRejectBtn").addEventListener("click", async () => {
+            const reason = document.getElementById("rejReasonInput").value.trim();
+            await updateProductStatus(productId, "rejected", reason);
+            closeModal();
+          });
+        }
+      });
+    }
+
+    function openEditProductModal(productId) {
+      const p = state.products.find(x => x.id === productId);
+      if (!p) return;
+      openModal({
+        title: "Edit Advertisement",
+        bodyHtml: `
+          <div class="form-group"><label class="form-label">Title</label><input class="form-control" id="edTitle" value="${escapeHtml(p.title)}" /></div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Price (₹)</label><input class="form-control" id="edPrice" type="number" value="${escapeHtml(p.price)}" /></div>
+            <div class="form-group">
+              <label class="form-label">Status</label>
+              <select class="form-control" id="edStatus">
+                ${["pending", "approved", "rejected", "sold"].map(s => `<option value="${s}" ${p.status === s ? "selected" : ""}>${s}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Location</label><input class="form-control" id="edLoc" value="${escapeHtml(p.location || "")}" /></div>
+            <div class="form-group"><label class="form-label">Condition</label><input class="form-control" id="edCond" value="${escapeHtml(p.condition || "")}" /></div>
+          </div>
+          <div class="form-group"><label class="form-label">Description</label><textarea class="form-control" id="edDesc">${escapeHtml(p.description || "")}</textarea></div>
+          <div class="form-group"><label class="form-label">Image URLs (comma-separated HTTPS)</label><textarea class="form-control" id="edImgs">${escapeHtml((p.images || []).join(", "))}</textarea></div>
+        `,
+        footerHtml: `<button class="btn btn-primary" id="saveEdProdBtn" type="button">Save Changes</button>`,
+        onOpen: () => {
+          document.getElementById("saveEdProdBtn").addEventListener("click", async () => {
+            const imgs = document.getElementById("edImgs").value.split(",").map(s => s.trim()).filter(Boolean);
+            if (imgs.some(u => !isValidHttpsUrl(u))) {
+              showToast("All image URLs must be valid HTTPS links.", "error");
+              return;
+            }
+            const price = Number(document.getElementById("edPrice").value);
+            if (!price || price <= 0) { showToast("Invalid price.", "error"); return; }
+            await update(ref(state.db, `products/${productId}`), {
+              title: document.getElementById("edTitle").value.trim(),
+              price,
+              status: document.getElementById("edStatus").value,
+              location: document.getElementById("edLoc").value.trim(),
+              condition: document.getElementById("edCond").value.trim(),
+              description: document.getElementById("edDesc").value.trim(),
+              images: imgs,
+              updatedAt: Date.now()
+            });
+            showToast("Product updated!", "success");
+            closeModal();
+          });
+        }
+      });
+    }
+
+    /* =========================================================
+       3. USER MANAGEMENT
+       ========================================================= */
+    function renderUsersSection(el) {
+      const filtered = state.users.filter(u => {
+        if (!state.userQuery) return true;
+        const q = state.userQuery.toLowerCase();
+        return `${u.name || ""} ${u.email || ""} ${u.phone || ""} ${u.city || ""}`.toLowerCase().includes(q);
+      });
+
+      el.innerHTML = `
+        <div class="panel-card">
+          <div class="panel-header">
+            <h3 class="panel-title">Users (${filtered.length})</h3>
+            <input class="form-control" id="admUserSearch" style="max-width:260px;" placeholder="Search name, email, city..." value="${escapeHtml(state.userQuery)}" />
+          </div>
+          ${filtered.length === 0 ? `<div class="empty-state">No users found.</div>` : filtered.map(u => `
+            <div class="item-row horizontal">
+              <div class="item-main">
+                <img class="item-thumb" style="border-radius:50%;width:48px;height:48px;" src="${safeImgUrl(u.photoURL)}" onerror="this.src='${FALLBACK_SVG}'" />
+                <div style="min-width:0;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <strong>${escapeHtml(u.name || "Unnamed User")}</strong>
+                    ${u.blocked ? `<span class="badge badge-blocked">Blocked</span>` : `<span class="badge badge-approved">Active</span>`}
+                    ${u.premiumSeller ? `<span class="badge badge-featured">Premium Seller</span>` : ""}
+                  </div>
+                  <div style="font-size:12px;color:var(--text-secondary);">${escapeHtml(u.email || u.phone || u.id)} · ${escapeHtml(u.city || "India")}</div>
+                </div>
+              </div>
+              <div class="item-actions">
+                <button class="btn btn-outline btn-sm u-view" data-id="${escapeHtml(u.id)}" type="button">Profile</button>
+                <button class="btn btn-outline btn-sm u-prem" data-id="${escapeHtml(u.id)}" type="button">${u.premiumSeller ? "Remove Premium" : "Grant Premium"}</button>
+                <button class="btn ${u.blocked ? "btn-primary" : "btn-danger"} btn-sm u-block" data-id="${escapeHtml(u.id)}" type="button">${u.blocked ? "Unblock" : "Block"}</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+
+      document.getElementById("admUserSearch").addEventListener("input", (e) => {
+        state.userQuery = e.target.value;
+        renderUsersSection(el);
+      });
+      el.querySelectorAll(".u-view").forEach(b => b.addEventListener("click", () => {
+        const u = state.users.find(x => x.id === b.dataset.id);
+        const adsCount = state.products.filter(p => p.sellerId === u.id).length;
+        const repCount = state.reports.filter(r => r.reportedUserId === u.id || r.targetId === u.id).length;
+        openModal({
+          title: u.name || "User Profile",
+          bodyHtml: `
+            <p><strong>UID:</strong> ${escapeHtml(u.id)}</p>
+            <p><strong>Email:</strong> ${escapeHtml(u.email || "—")}</p>
+            <p><strong>Phone:</strong> ${escapeHtml(u.phone || "—")}</p>
+            <p><strong>City:</strong> ${escapeHtml(u.city || "—")}</p>
+            <p><strong>Joined:</strong> ${u.createdAt ? new Date(u.createdAt).toLocaleString() : "—"}</p>
+            <p><strong>Listings Posted:</strong> ${adsCount} | <strong>Reports:</strong> ${repCount}</p>
+          `
+        });
+      }));
+      el.querySelectorAll(".u-prem").forEach(b => b.addEventListener("click", async () => {
+        const u = state.users.find(x => x.id === b.dataset.id);
+        await update(ref(state.db, `users/${u.id}`), { premiumSeller: !u.premiumSeller });
+        showToast(u.premiumSeller ? "Premium badge removed." : "Premium Seller badge granted!", "success");
+      }));
+      el.querySelectorAll(".u-block").forEach(b => b.addEventListener("click", () => toggleBlockUser(b.dataset.id)));
+    }
+
+    async function toggleBlockUser(uid) {
+      const u = state.users.find(x => x.id === uid);
+      if (!u) return;
+      const nextBlocked = !u.blocked;
+      await update(ref(state.db, `users/${uid}`), { blocked: nextBlocked });
+      if (nextBlocked) await set(ref(state.db, `blockedUsers/${uid}`), { blockedAt: Date.now() });
+      else await remove(ref(state.db, `blockedUsers/${uid}`));
+      showToast(nextBlocked ? "User blocked." : "User unblocked.", nextBlocked ? "warning" : "success");
+    }
+
+    /* =========================================================
+       4. CATEGORY & SUBCATEGORY MANAGEMENT
+       ========================================================= */
+    function renderCategoriesSection(el) {
+      el.innerHTML = `
+        <div class="panel-card">
+          <div class="panel-header">
+            <h3 class="panel-title">Categories (${state.categories.length})</h3>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              ${state.categories.length === 0 ? `<button class="btn btn-outline btn-sm" id="seedCatsBtn" type="button"><i class="fa-solid fa-wand-magic-sparkles"></i> Seed 12 Initial Categories</button>` : ""}
+              <button class="btn btn-primary btn-sm" id="addCatBtn" type="button"><i class="fa-solid fa-plus"></i> Add Category</button>
+              <button class="btn btn-outline btn-sm" id="addSubBtn" type="button"><i class="fa-solid fa-plus"></i> Add Subcategory</button>
+            </div>
+          </div>
+
+          ${state.categories.length === 0 ? `<div class="empty-state">No categories in database yet. Click "Seed 12 Initial Categories" to populate standard categories.</div>` : state.categories.map(c => {
+            const subs = state.subcategories.filter(s => s.categoryId === c.id);
+            return `
+              <div class="item-row">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    <div class="stat-icon" style="width:36px;height:36px;font-size:15px;"><i class="fa-solid ${escapeHtml(c.icon || "fa-tag")}"></i></div>
+                    <div>
+                      <strong>${escapeHtml(c.name)}</strong> ${c.nameHi ? `<span style="color:var(--text-secondary)">(${escapeHtml(c.nameHi)})</span>` : ""}
+                      <div style="font-size:11.5px;color:var(--text-secondary);">ID: ${escapeHtml(c.id)} · ${subs.length} subcategories</div>
+                    </div>
+                  </div>
+                  <div class="item-actions">
+                    <button class="btn btn-outline btn-sm c-edit" data-id="${escapeHtml(c.id)}" type="button">Edit</button>
+                    <button class="btn btn-danger btn-sm c-del" data-id="${escapeHtml(c.id)}" type="button">Delete</button>
+                  </div>
+                </div>
+                ${subs.length ? `
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;">
+                    ${subs.map(s => `
+                      <span class="tab-pill" style="display:inline-flex;align-items:center;gap:6px;">
+                        ${escapeHtml(s.name)}
+                        <button class="sub-edit" data-id="${escapeHtml(s.id)}" type="button" title="Edit"><i class="fa-solid fa-pen" style="font-size:10px;"></i></button>
+                        <button class="sub-del" data-id="${escapeHtml(s.id)}" type="button" title="Delete" style="color:var(--error)"><i class="fa-solid fa-xmark" style="font-size:11px;"></i></button>
+                      </span>
+                    `).join("")}
+                  </div>
+                ` : ""}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+
+      if (document.getElementById("seedCatsBtn")) {
+        document.getElementById("seedCatsBtn").addEventListener("click", async () => {
+          const catUpdates = {};
+          const subUpdates = {};
+          DEFAULT_CATEGORIES_SEED.forEach(c => {
+            catUpdates[c.id] = { name: c.name, nameHi: c.nameHi, icon: c.icon, active: true };
+            c.subs.forEach((s, idx) => {
+              subUpdates[`${c.id}_sub_${idx}`] = { categoryId: c.id, name: s, active: true };
+            });
+          });
+          await update(ref(state.db, "categories"), catUpdates);
+          await update(ref(state.db, "subcategories"), subUpdates);
+          showToast("12 categories & subcategories seeded!", "success");
+        });
+      }
+
+      document.getElementById("addCatBtn").addEventListener("click", () => openCategoryModal());
+      document.getElementById("addSubBtn").addEventListener("click", () => openSubcategoryModal());
+      el.querySelectorAll(".c-edit").forEach(b => b.addEventListener("click", () => openCategoryModal(state.categories.find(c => c.id === b.dataset.id))));
+      el.querySelectorAll(".c-del").forEach(b => b.addEventListener("click", async () => {
+        if (!confirm("Delete this category?")) return;
+        await remove(ref(state.db, `categories/${b.dataset.id}`));
+        showToast("Category deleted.", "info");
+      }));
+      el.querySelectorAll(".sub-edit").forEach(b => b.addEventListener("click", () => openSubcategoryModal(state.subcategories.find(s => s.id === b.dataset.id))));
+      el.querySelectorAll(".sub-del").forEach(b => b.addEventListener("click", async () => {
+        await remove(ref(state.db, `subcategories/${b.dataset.id}`));
+        showToast("Subcategory deleted.", "info");
+      }));
+    }
+
+    function openCategoryModal(existing = null) {
+      openModal({
+        title: existing ? "Edit Category" : "Add Category",
+        bodyHtml: `
+          <div class="form-group"><label class="form-label">Category Name (English) *</label><input class="form-control" id="catNameIn" value="${escapeHtml(existing?.name || "")}" /></div>
+          <div class="form-group"><label class="form-label">Category Name (Hindi)</label><input class="form-control" id="catHiIn" value="${escapeHtml(existing?.nameHi || "")}" /></div>
+          <div class="form-group"><label class="form-label">Font Awesome Icon Class</label><input class="form-control" id="catIconIn" value="${escapeHtml(existing?.icon || "fa-tag")}" placeholder="fa-mobile-screen-button" /></div>
+        `,
+        footerHtml: `<button class="btn btn-primary" id="saveCatBtn" type="button">Save Category</button>`,
+        onOpen: () => {
+          document.getElementById("saveCatBtn").addEventListener("click", async () => {
+            const name = document.getElementById("catNameIn").value.trim();
+            if (!name) { showToast("Category name is required.", "error"); return; }
+            const payload = {
+              name,
+              nameHi: document.getElementById("catHiIn").value.trim(),
+              icon: document.getElementById("catIconIn").value.trim() || "fa-tag",
+              active: true
+            };
+            if (existing) await update(ref(state.db, `categories/${existing.id}`), payload);
+            else {
+              const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+              await set(ref(state.db, `categories/${id}`), payload);
+            }
+            showToast("Category saved!", "success");
+            closeModal();
+          });
+        }
+      });
+    }
+
+    function openSubcategoryModal(existing = null) {
+      if (state.categories.length === 0) {
+        showToast("Create or seed categories first.", "warning");
+        return;
+      }
+      openModal({
+        title: existing ? "Edit Subcategory" : "Add Subcategory",
+        bodyHtml: `
+          <div class="form-group">
+            <label class="form-label">Parent Category *</label>
+            <select class="form-control" id="subCatParent">
+              ${state.categories.map(c => `<option value="${escapeHtml(c.id)}" ${existing?.categoryId === c.id ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Subcategory Name *</label><input class="form-control" id="subCatName" value="${escapeHtml(existing?.name || "")}" /></div>
+        `,
+        footerHtml: `<button class="btn btn-primary" id="saveSubBtn" type="button">Save Subcategory</button>`,
+        onOpen: () => {
+          document.getElementById("saveSubBtn").addEventListener("click", async () => {
+            const categoryId = document.getElementById("subCatParent").value;
+            const name = document.getElementById("subCatName").value.trim();
+            if (!name) { showToast("Subcategory name required.", "error"); return; }
+            if (existing) await update(ref(state.db, `subcategories/${existing.id}`), { categoryId, name, active: true });
+            else await push(ref(state.db, "subcategories"), { categoryId, name, active: true });
+            showToast("Subcategory saved!", "success");
+            closeModal();
+          });
+        }
+      });
+    }
+
+    /* =========================================================
+       5. BANNER MANAGEMENT
+       ========================================================= */
+    function renderBannersSection(el) {
+      el.innerHTML = `
+        <div class="panel-card">
+          <div class="panel-header">
+            <h3 class="panel-title">Promotional Banners (${state.banners.length})</h3>
+            <button class="btn btn-primary btn-sm" id="addBannerBtn" type="button"><i class="fa-solid fa-plus"></i> Add Banner</button>
+          </div>
+          ${state.banners.length === 0 ? `<div class="empty-state">No banners configured yet.</div>` : state.banners.map(b => `
+            <div class="item-row horizontal">
+              <div class="item-main">
+                <img class="item-thumb" style="width:96px;" src="${safeImgUrl(b.imageUrl)}" onerror="this.src='${FALLBACK_SVG}'" />
+                <div>
+                  <span class="badge ${b.active !== false ? "badge-approved" : "badge-pending"}">${b.active !== false ? "Active" : "Inactive"}</span>
+                  <div style="font-weight:700;margin-top:4px;">${escapeHtml(b.title || "Banner")}</div>
+                  <div style="font-size:12px;color:var(--text-secondary);">${escapeHtml(b.subtitle || "")}</div>
+                </div>
+              </div>
+              <div class="item-actions">
+                <button class="btn btn-outline btn-sm b-toggle" data-id="${escapeHtml(b.id)}" type="button">${b.active !== false ? "Deactivate" : "Activate"}</button>
+                <button class="btn btn-outline btn-sm b-edit" data-id="${escapeHtml(b.id)}" type="button">Edit</button>
+                <button class="btn btn-danger btn-sm b-del" data-id="${escapeHtml(b.id)}" type="button">Delete</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+
+      document.getElementById("addBannerBtn").addEventListener("click", () => openBannerModal());
+      el.querySelectorAll(".b-toggle").forEach(btn => btn.addEventListener("click", async () => {
+        const b = state.banners.find(x => x.id === btn.dataset.id);
+        await update(ref(state.db, `banners/${b.id}`), { active: b.active === false });
+        showToast("Banner status updated.", "success");
+      }));
+      el.querySelectorAll(".b-edit").forEach(btn => btn.addEventListener("click", () => openBannerModal(state.banners.find(x => x.id === btn.dataset.id))));
+      el.querySelectorAll(".b-del").forEach(btn => btn.addEventListener("click", async () => {
+        await remove(ref(state.db, `banners/${btn.dataset.id}`));
+        showToast("Banner removed.", "info");
+      }));
+    }
+
+    function openBannerModal(existing = null) {
+      openModal({
+        title: existing ? "Edit Banner" : "Add Banner",
+        bodyHtml: `
+          <div class="form-group"><label class="form-label">Banner Title *</label><input class="form-control" id="banTitle" value="${escapeHtml(existing?.title || "")}" /></div>
+          <div class="form-group"><label class="form-label">Subtitle</label><input class="form-control" id="banSub" value="${escapeHtml(existing?.subtitle || "")}" /></div>
+          <div class="form-group"><label class="form-label">Banner Image URL (HTTPS Only) *</label><input class="form-control" id="banImg" type="url" value="${escapeHtml(existing?.imageUrl || "")}" placeholder="https://example.com/banner.jpg" /></div>
+          <div class="form-group"><label class="form-label">Target Category ID (Optional)</label><input class="form-control" id="banCat" value="${escapeHtml(existing?.category || "")}" placeholder="mobiles, cars..." /></div>
+        `,
+        footerHtml: `<button class="btn btn-primary" id="saveBanBtn" type="button">Save Banner</button>`,
+        onOpen: () => {
+          document.getElementById("saveBanBtn").addEventListener("click", async () => {
+            const title = document.getElementById("banTitle").value.trim();
+            const imageUrl = document.getElementById("banImg").value.trim();
+            if (!title) { showToast("Banner title required.", "error"); return; }
+            if (!isValidHttpsUrl(imageUrl)) { showToast("Valid HTTPS banner image URL required.", "error"); return; }
+            const payload = {
+              title,
+              subtitle: document.getElementById("banSub").value.trim(),
+              imageUrl,
+              category: document.getElementById("banCat").value.trim(),
+              active: existing ? existing.active !== false : true
+            };
+            if (existing) await update(ref(state.db, `banners/${existing.id}`), payload);
+            else await push(ref(state.db, "banners"), payload);
+            showToast("Banner saved!", "success");
+            closeModal();
+          });
+        }
+      });
+    }
+
+    /* =========================================================
+       6. REPORT MANAGEMENT
+       ========================================================= */
+    function renderReportsSection(el) {
+      const list = state.reports.filter(r => state.reportFilter === "all" || r.status === state.reportFilter);
+      el.innerHTML = `
+        <div class="panel-card">
+          <div class="panel-header">
+            <h3 class="panel-title">User &amp; Product Reports (${list.length})</h3>
+          </div>
+          <div class="tab-bar">
+            ${["open", "resolved", "dismissed", "all"].map(f => `<button class="tab-pill rep-flt ${state.reportFilter === f ? "active" : ""}" data-f="${f}" type="button">${f.toUpperCase()}</button>`).join("")}
+          </div>
+          ${list.length === 0 ? `<div class="empty-state">No reports in this view.</div>` : list.map(r => `
+            <div class="item-row horizontal">
+              <div style="flex:1;">
+                <div style="display:flex;gap:6px;align-items:center;margin-bottom:4px;">
+                  <span class="badge badge-${escapeHtml(r.status || "open")}">${escapeHtml(r.status || "open")}</span>
+                  <span style="font-size:12px;font-weight:700;color:var(--error);">${escapeHtml(r.reason)}</span>
+                </div>
+                <div style="font-weight:700;">${escapeHtml(r.targetType || "product")}: ${escapeHtml(r.targetTitle || r.targetId)}</div>
+                <div style="font-size:12.5px;color:var(--text-secondary);">${escapeHtml(r.details || "No extra details")} · Reported by ${escapeHtml(r.reporterName || r.reporterId)}</div>
+              </div>
+              <div class="item-actions">
+                ${r.targetType === "product" && r.targetId ? `<button class="btn btn-danger btn-sm rep-rej-prod" data-pid="${escapeHtml(r.targetId)}" data-rid="${escapeHtml(r.id)}" type="button">Reject Ad</button>` : ""}
+                ${r.reportedUserId ? `<button class="btn btn-warn btn-sm rep-blk-user" data-uid="${escapeHtml(r.reportedUserId)}" data-rid="${escapeHtml(r.id)}" type="button">Block Seller</button>` : ""}
+                <button class="btn btn-primary btn-sm rep-resolve" data-id="${escapeHtml(r.id)}" type="button">Resolve</button>
+                <button class="btn btn-outline btn-sm rep-dismiss" data-id="${escapeHtml(r.id)}" type="button">Dismiss</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+
+      el.querySelectorAll(".rep-flt").forEach(b => b.addEventListener("click", () => { state.reportFilter = b.dataset.f; renderReportsSection(el); }));
+      el.querySelectorAll(".rep-rej-prod").forEach(b => b.addEventListener("click", async () => {
+        await updateProductStatus(b.dataset.pid, "rejected", "Removed due to user report");
+        await update(ref(state.db, `reports/${b.dataset.rid}`), { status: "resolved" });
+      }));
+      el.querySelectorAll(".rep-blk-user").forEach(b => b.addEventListener("click", async () => {
+        await update(ref(state.db, `users/${b.dataset.uid}`), { blocked: true });
+        await set(ref(state.db, `blockedUsers/${b.dataset.uid}`), { blockedAt: Date.now() });
+        await update(ref(state.db, `reports/${b.dataset.rid}`), { status: "resolved" });
+        showToast("Reported user blocked and report resolved.", "warning");
+      }));
+      el.querySelectorAll(".rep-resolve").forEach(b => b.addEventListener("click", () => update(ref(state.db, `reports/${b.dataset.id}`), { status: "resolved" })));
+      el.querySelectorAll(".rep-dismiss").forEach(b => b.addEventListener("click", () => update(ref(state.db, `reports/${b.dataset.id}`), { status: "dismissed" })));
+    }
+
+    /* =========================================================
+       7. APP SETTINGS
+       ========================================================= */
+    function renderSettingsSection(el) {
+      const s = state.settings;
+      el.innerHTML = `
+        <form class="panel-card" id="appSettingsForm">
+          <h3 class="panel-title" style="margin-bottom:14px;">Application Settings</h3>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">App Name</label><input class="form-control" id="setAppName" value="${escapeHtml(s.appName || "ReStore")}" /></div>
+            <div class="form-group"><label class="form-label">App Logo URL (HTTPS)</label><input class="form-control" id="setLogoUrl" value="${escapeHtml(s.logoUrl || "")}" placeholder="https://example.com/logo.png" /></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Support Email</label><input class="form-control" id="setEmail" type="email" value="${escapeHtml(s.supportEmail || "")}" /></div>
+            <div class="form-group"><label class="form-label">Support Phone</label><input class="form-control" id="setPhone" value="${escapeHtml(s.supportPhone || "")}" /></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Default City</label><input class="form-control" id="setLoc" value="${escapeHtml(s.defaultLocation || "All Cities")}" /></div>
+            <div class="form-group">
+              <label class="form-label">Default Language</label>
+              <select class="form-control" id="setLang">
+                <option value="en" ${s.defaultLanguage === "en" ? "selected" : ""}>English</option>
+                <option value="hi" ${s.defaultLanguage === "hi" ? "selected" : ""}>Hindi</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;">
+              <input type="checkbox" id="setAutoApprove" ${s.autoApproveAds ? "checked" : ""} />
+              Auto-Approve New Listings (skip pending queue)
+            </label>
+          </div>
+          <button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk"></i> Save App Settings</button>
+        </form>
+      `;
+
+      document.getElementById("appSettingsForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const logoUrl = document.getElementById("setLogoUrl").value.trim();
+        if (logoUrl && !isValidHttpsUrl(logoUrl)) {
+          showToast("Logo URL must be a valid HTTPS link.", "error");
+          return;
+        }
+        await set(ref(state.db, "settings/app"), {
+          appName: document.getElementById("setAppName").value.trim() || "ReStore",
+          logoUrl,
+          supportEmail: document.getElementById("setEmail").value.trim(),
+          supportPhone: document.getElementById("setPhone").value.trim(),
+          defaultLocation: document.getElementById("setLoc").value.trim() || "All Cities",
+          defaultLanguage: document.getElementById("setLang").value,
+          autoApproveAds: document.getElementById("setAutoApprove").checked,
+          updatedAt: Date.now()
+        });
+        showToast("Settings saved!", "success");
+      });
+    }
+
+    /* BOOT */
+    applyTheme();
+    initFirebase();
+  </script>
+</body>
+</html>

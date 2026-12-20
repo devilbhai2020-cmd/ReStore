@@ -1,0 +1,6 @@
+{
+  "name": "ReStore",
+  "description": "ReStore – Multi-Category Buy & Sell Marketplace with Real-Time Chat, Filters, and Admin Dashboard",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

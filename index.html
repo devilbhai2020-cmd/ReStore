@@ -1101,7 +1101,7 @@
 
     .modal-sheet {
       position: relative;
-      z-index: 1001;
+      z-index: 1002;
       width: 100%;
       max-width: 640px;
       max-height: 90%;
@@ -1114,19 +1114,12 @@
       flex-direction: column;
       box-shadow: var(--shadow-lg);
       opacity: 1;
-      transform: translateY(0);
+      transform: none;
       pointer-events: auto;
-      animation: sheetUp 0.2s ease both;
+      animation: none;
     }
     @media (min-width: 640px) {
       .modal-sheet { border-radius: 22px; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .modal-sheet { animation: none; }
-    }
-    @keyframes sheetUp {
-      from { transform: translateY(18px); opacity: 1; }
-      to { transform: translateY(0); opacity: 1; }
     }
 
     .modal-header {
@@ -1156,7 +1149,7 @@
     .modal-body {
       padding: 16px 18px;
       overflow-y: auto;
-      flex: 1;
+      flex: 0 1 auto;
       min-height: 0;
       -webkit-overflow-scrolling: touch;
     }
@@ -4576,98 +4569,79 @@
       return true;
     }
 
+    function formatFirebaseAuthError(err) {
+      const code = err && err.code ? String(err.code) : "";
+      const rawMsg = err && err.message ? String(err.message) : "Authentication failed.";
+      switch (code) {
+        case "auth/weak-password":
+          return "Weak password (auth/weak-password): Password must be at least 6 characters.";
+        case "auth/email-already-in-use":
+          return "Email already registered (auth/email-already-in-use): Please sign in instead.";
+        case "auth/operation-not-allowed":
+          return "Email/Password login is not enabled (auth/operation-not-allowed): Enable it in Firebase Console → Authentication → Sign-in method.";
+        case "auth/invalid-email":
+          return "Invalid email address (auth/invalid-email): Please enter a valid email.";
+        case "auth/user-not-found":
+        case "auth/wrong-password":
+        case "auth/invalid-credential":
+          return `Incorrect email or password (${code}). Please check and try again.`;
+        case "auth/user-disabled":
+          return "This account has been disabled (auth/user-disabled).";
+        case "auth/too-many-requests":
+          return "Too many attempts (auth/too-many-requests): Please wait and try again later.";
+        case "auth/network-request-failed":
+          return "Network error (auth/network-request-failed): Check your internet connection.";
+        default:
+          return code ? `[${code}] ${rawMsg}` : rawMsg;
+      }
+    }
+
     function openAuthModal() {
       if (!state.firebaseReady) {
         openFirebaseSetupModal();
         return;
       }
-      let mode = "login"; // login | register | phone
+      let mode = "login"; // login | register
       openModal({
         title: "Welcome to ReStore",
         bodyHtml: `
           <div class="tab-bar">
             <button class="tab-pill active" id="authTabLogin" type="button">Login</button>
             <button class="tab-pill" id="authTabRegister" type="button">Register</button>
-            <button class="tab-pill" id="authTabPhone" type="button">Phone OTP</button>
           </div>
+          <div id="authInlineError" class="status-strip error hidden" style="margin:0 0 12px;" role="alert"></div>
           <div id="authFormContainer"></div>
         `,
         onOpen: () => {
           const container = document.getElementById("authFormContainer");
-          const renderAuthForm = () => {
-            document.getElementById("authTabLogin").classList.toggle("active", mode === "login");
-            document.getElementById("authTabRegister").classList.toggle("active", mode === "register");
-            document.getElementById("authTabPhone").classList.toggle("active", mode === "phone");
-
-            if (mode === "phone") {
-              const isFileOrigin = window.location.protocol === "file:";
-              container.innerHTML = `
-                ${isFileOrigin ? `<div class="status-strip warn" style="margin:0 0 12px;"><div>Phone OTP requires hosting on an authorized HTTPS domain in Firebase Console.</div></div>` : ""}
-                <div class="form-group">
-                  <label class="form-label">Mobile Number (with Country Code)</label>
-                  <input class="form-control" id="authPhoneInput" type="tel" placeholder="+919876543210" />
-                </div>
-                <button class="btn btn-primary btn-block" id="sendOtpBtn" type="button">Send OTP</button>
-                <div id="otpVerifyBox" class="hidden" style="margin-top:14px;">
-                  <div class="form-group">
-                    <label class="form-label">6-Digit OTP Code</label>
-                    <input class="form-control" id="authOtpCode" type="text" maxlength="6" placeholder="123456" />
-                  </div>
-                  <button class="btn btn-primary btn-block" id="verifyOtpBtn" type="button">Verify &amp; Sign In</button>
-                </div>
-              `;
-              document.getElementById("sendOtpBtn").addEventListener("click", async () => {
-                const phone = document.getElementById("authPhoneInput").value.trim();
-                if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
-                  showToast("Enter phone with country code, e.g., +919876543210", "error");
-                  return;
-                }
-                if (window.location.protocol === "file:") {
-                  showToast("Phone OTP is not supported from file:// WebView. Host on HTTPS.", "warning");
-                  return;
-                }
-                try {
-                  cleanupRecaptcha();
-                  state.recaptchaVerifier = new RecaptchaVerifier(state.auth, "recaptcha-container", { size: "invisible" });
-                  state.confirmationResult = await signInWithPhoneNumber(state.auth, phone, state.recaptchaVerifier);
-                  document.getElementById("otpVerifyBox").classList.remove("hidden");
-                  showToast("OTP sent!", "success");
-                } catch (err) {
-                  cleanupRecaptcha();
-                  showToast("Phone Auth error: " + err.message, "error");
-                }
-              });
-              document.getElementById("verifyOtpBtn").addEventListener("click", async () => {
-                const code = document.getElementById("authOtpCode").value.trim();
-                if (!state.confirmationResult || code.length < 6) {
-                  showToast("Enter the 6-digit OTP.", "error");
-                  return;
-                }
-                try {
-                  await state.confirmationResult.confirm(code);
-                  cleanupRecaptcha();
-                  showToast("Signed in with phone!", "success");
-                  closeModal();
-                } catch (err) {
-                  cleanupRecaptcha();
-                  showToast("Invalid OTP: " + err.message, "error");
-                }
-              });
+          const errorBox = document.getElementById("authInlineError");
+          const setAuthError = (msg) => {
+            if (!errorBox) return;
+            if (!msg) {
+              errorBox.textContent = "";
+              errorBox.classList.add("hidden");
               return;
             }
+            errorBox.innerHTML = `<div><i class="fa-solid fa-circle-exclamation"></i> ${escapeHtml(msg)}</div>`;
+            errorBox.classList.remove("hidden");
+          };
 
-            const isFileOrigin = window.location.protocol === "file:";
+          const renderAuthForm = () => {
+            setAuthError("");
+            document.getElementById("authTabLogin").classList.toggle("active", mode === "login");
+            document.getElementById("authTabRegister").classList.toggle("active", mode === "register");
+
             container.innerHTML = `
-              <form id="emailAuthForm">
+              <form id="emailAuthForm" novalidate>
                 ${mode === "register" ? `
                   <div class="form-group">
                     <label class="form-label">Full Name *</label>
-                    <input class="form-control" id="authName" type="text" required placeholder="Rahul Sharma" />
+                    <input class="form-control" id="authName" type="text" placeholder="Rahul Sharma" />
                   </div>
                   <div class="form-row">
                     <div class="form-group">
                       <label class="form-label">Phone Number *</label>
-                      <input class="form-control" id="authPhone" type="tel" required placeholder="+91 9876543210" />
+                      <input class="form-control" id="authPhone" type="tel" placeholder="+91 9876543210" />
                     </div>
                     <div class="form-group">
                       <label class="form-label">City *</label>
@@ -4679,72 +4653,42 @@
                 ` : ""}
                 <div class="form-group">
                   <label class="form-label">Email Address *</label>
-                  <input class="form-control" id="authEmail" type="email" required placeholder="you@example.com" />
+                  <input class="form-control" id="authEmail" type="email" placeholder="you@example.com" />
                 </div>
                 <div class="form-group">
                   <label class="form-label">Password *</label>
-                  <input class="form-control" id="authPassword" type="password" minlength="6" required placeholder="Minimum 6 characters" />
+                  <input class="form-control" id="authPassword" type="password" placeholder="Minimum 6 characters" />
                 </div>
                 <button class="btn btn-primary btn-block" id="emailAuthSubmitBtn" type="submit">
                   ${mode === "register" ? "Create Account" : "Sign In"}
                 </button>
               </form>
-              <div style="display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--text-secondary);font-size:12px;">
-                <div style="flex:1;height:1px;background:var(--border);"></div>
-                <span>OR</span>
-                <div style="flex:1;height:1px;background:var(--border);"></div>
-              </div>
-              <button class="btn btn-outline btn-block" id="googleSignInBtn" type="button">
-                <i class="fa-brands fa-google" style="color:#DB4437;"></i> Continue with Google
-              </button>
-              ${isFileOrigin ? `<div style="font-size:11.5px;color:var(--text-secondary);text-align:center;margin-top:8px;">Google Sign-In requires hosting on an authorized HTTPS domain and is not supported inside local <code>file://</code> WebViews.</div>` : ""}
             `;
-
-            document.getElementById("googleSignInBtn").addEventListener("click", async () => {
-              if (isFileOrigin) {
-                showToast("Google Sign-In is not supported in file:// WebView. Use Email/Password or open from HTTPS.", "warning");
-                return;
-              }
-              const provider = new GoogleAuthProvider();
-              provider.setCustomParameters({ prompt: "select_account" });
-              const gBtn = document.getElementById("googleSignInBtn");
-              gBtn.disabled = true;
-              try {
-                await signInWithPopup(state.auth, provider);
-                showToast("Signed in with Google!", "success");
-                closeModal();
-              } catch (err) {
-                if (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment") {
-                  showToast("Popup blocked by browser. Redirecting to Google Sign-In...", "info");
-                  try {
-                    await signInWithRedirect(state.auth, provider);
-                  } catch (rErr) {
-                    showToast("Google redirect failed: " + rErr.message, "error");
-                  }
-                } else if (err.code === "auth/popup-closed-by-user" || err.code === "auth/cancelled-popup-request") {
-                  showToast("Google sign-in cancelled.", "info");
-                } else if (err.code === "auth/unauthorized-domain") {
-                  showToast("Add this domain in Firebase Console → Authentication → Authorized domains.", "error");
-                } else {
-                  showToast("Google sign-in error: " + err.message, "error");
-                }
-              } finally {
-                gBtn.disabled = false;
-              }
-            });
 
             document.getElementById("emailAuthForm").addEventListener("submit", async (e) => {
               e.preventDefault();
+              setAuthError("");
               const email = document.getElementById("authEmail").value.trim();
               const pass = document.getElementById("authPassword").value;
               const btn = document.getElementById("emailAuthSubmitBtn");
+              const idleLabel = mode === "register" ? "Create Account" : "Sign In";
+
+              if (!email || !pass) {
+                const msg = "Please enter both email address and password.";
+                setAuthError(msg);
+                showToast(msg, "error");
+                return;
+              }
+
               btn.disabled = true;
+              btn.textContent = mode === "register" ? "Creating Account..." : "Signing In...";
               try {
                 if (mode === "register") {
                   const name = document.getElementById("authName").value.trim();
                   const phone = document.getElementById("authPhone").value.trim();
                   const city = document.getElementById("authCity").value;
-                  if (name.length < 2) throw new Error("Please enter your full name.");
+                  if (name.length < 2) throw new Error("Please enter your full name (at least 2 characters).");
+                  if (!phone) throw new Error("Please enter your phone number.");
                   const cred = await createUserWithEmailAndPassword(state.auth, email, pass);
                   await updateProfile(cred.user, { displayName: name });
                   // Never store password in RTDB!
@@ -4759,16 +4703,18 @@
                 }
                 closeModal();
               } catch (err) {
-                showToast(err.message, "error");
+                const readable = formatFirebaseAuthError(err);
+                setAuthError(readable);
+                showToast(readable, "error");
               } finally {
                 btn.disabled = false;
+                btn.textContent = idleLabel;
               }
             });
           };
 
           document.getElementById("authTabLogin").addEventListener("click", () => { cleanupRecaptcha(); mode = "login"; renderAuthForm(); });
           document.getElementById("authTabRegister").addEventListener("click", () => { cleanupRecaptcha(); mode = "register"; renderAuthForm(); });
-          document.getElementById("authTabPhone").addEventListener("click", () => { cleanupRecaptcha(); mode = "phone"; renderAuthForm(); });
           renderAuthForm();
         }
       });

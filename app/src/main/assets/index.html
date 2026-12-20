@@ -759,6 +759,7 @@
       border-radius: var(--radius-md);
       font-weight: 600;
       font-size: 14px;
+      touch-action: manipulation;
       transition: opacity 0.15s ease, transform 0.1s ease;
     }
     .btn:active { transform: scale(0.98); }
@@ -1083,6 +1084,8 @@
       left: 0;
       inset: 0;
       background: rgba(15, 20, 26, 0.62);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
       z-index: 1000;
       display: none;
       align-items: flex-end;
@@ -1117,6 +1120,26 @@
       transform: none;
       pointer-events: auto;
       animation: none;
+    }
+    .auth-error-banner {
+      margin: 0 0 12px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: #FEE2E2;
+      border: 1.5px solid #DC2626;
+      color: #991B1B;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.4;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      word-break: break-word;
+    }
+    html[data-theme="dark"] .auth-error-banner {
+      background: rgba(220, 38, 38, 0.22);
+      border-color: #EF4444;
+      color: #FECACA;
     }
     @media (min-width: 640px) {
       .modal-sheet { border-radius: 22px; }
@@ -1591,9 +1614,6 @@
     </div>
   </div>
 
-  <!-- Hidden reCAPTCHA anchor for Phone Auth -->
-  <div id="recaptcha-container"></div>
-
   <script type="module">
     import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
@@ -1602,13 +1622,7 @@
       signInWithEmailAndPassword,
       signOut,
       onAuthStateChanged,
-      updateProfile,
-      RecaptchaVerifier,
-      signInWithPhoneNumber,
-      GoogleAuthProvider,
-      signInWithPopup,
-      signInWithRedirect,
-      getRedirectResult
+      updateProfile
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
       getDatabase,
@@ -1856,9 +1870,7 @@
       publicListeners: [],
       userListeners: [],
       chatItemListeners: {},
-      activeChatListener: null,
-      confirmationResult: null,
-      recaptchaVerifier: null
+      activeChatListener: null
     };
 
     /* =========================================================
@@ -2042,16 +2054,6 @@
       }
     }
 
-    function cleanupRecaptcha() {
-      if (state.recaptchaVerifier) {
-        try { state.recaptchaVerifier.clear(); } catch {}
-        state.recaptchaVerifier = null;
-      }
-      state.confirmationResult = null;
-      const anchor = document.getElementById("recaptcha-container");
-      if (anchor) anchor.innerHTML = "";
-    }
-
     function closeModal() {
       modalBackdrop.classList.remove("open");
       modalBackdrop.setAttribute("aria-hidden", "true");
@@ -2060,7 +2062,6 @@
         state.activeChatListener();
         state.activeChatListener = null;
       }
-      cleanupRecaptcha();
     }
 
     document.getElementById("modalCloseBtn").addEventListener("click", closeModal);
@@ -2180,17 +2181,6 @@
         state.db = getDatabase(state.app);
         state.firebaseReady = true;
         renderStatusBanner("connecting", `Connecting to ${cfg.projectId}...`);
-
-        // Handle Google Sign-In redirect result on HTTPS hosts
-        if (window.location.protocol !== "file:") {
-          getRedirectResult(state.auth).then((res) => {
-            if (res?.user) showToast("Signed in with Google!", "success");
-          }).catch((err) => {
-            if (err?.code && err.code !== "auth/null-user") {
-              showToast("Google sign-in error: " + err.message, "error");
-            }
-          });
-        }
 
         // Verify live RTDB connectivity via .info/connected
         subscribeRTDB(ref(state.db, ".info/connected"), (snap) => {
@@ -4191,6 +4181,8 @@
           return "Email/Password login is not enabled (auth/operation-not-allowed): Enable it in Firebase Console → Authentication → Sign-in method.";
         case "auth/invalid-email":
           return "Invalid email address (auth/invalid-email): Please enter a valid email.";
+        case "auth/missing-password":
+          return "Password required (auth/missing-password): Please enter your password.";
         case "auth/user-not-found":
         case "auth/wrong-password":
         case "auth/invalid-credential":
@@ -4201,6 +4193,8 @@
           return "Too many attempts (auth/too-many-requests): Please wait and try again later.";
         case "auth/network-request-failed":
           return "Network error (auth/network-request-failed): Check your internet connection.";
+        case "auth/admin-restricted-operation":
+          return "Sign-up restricted (auth/admin-restricted-operation): Check Firebase Authentication settings.";
         default:
           return code ? `[${code}] ${rawMsg}` : rawMsg;
       }
@@ -4219,25 +4213,27 @@
             <button class="tab-pill active" id="authTabLogin" type="button">Login</button>
             <button class="tab-pill" id="authTabRegister" type="button">Register</button>
           </div>
-          <div id="authInlineError" class="status-strip error hidden" style="margin:0 0 12px;" role="alert"></div>
           <div id="authFormContainer"></div>
         `,
         onOpen: () => {
           const container = document.getElementById("authFormContainer");
-          const errorBox = document.getElementById("authInlineError");
+
           const setAuthError = (msg) => {
+            const errorBox = document.getElementById("authInlineError");
             if (!errorBox) return;
             if (!msg) {
               errorBox.textContent = "";
               errorBox.classList.add("hidden");
               return;
             }
-            errorBox.innerHTML = `<div><i class="fa-solid fa-circle-exclamation"></i> ${escapeHtml(msg)}</div>`;
+            errorBox.innerHTML = `<i class="fa-solid fa-circle-exclamation" style="margin-top:2px;flex-shrink:0;"></i><span>${escapeHtml(msg)}</span>`;
             errorBox.classList.remove("hidden");
+            if (typeof errorBox.scrollIntoView === "function") {
+              errorBox.scrollIntoView({ block: "nearest" });
+            }
           };
 
           const renderAuthForm = () => {
-            setAuthError("");
             document.getElementById("authTabLogin").classList.toggle("active", mode === "login");
             document.getElementById("authTabRegister").classList.toggle("active", mode === "register");
 
@@ -4263,12 +4259,13 @@
                 ` : ""}
                 <div class="form-group">
                   <label class="form-label">Email Address *</label>
-                  <input class="form-control" id="authEmail" type="email" placeholder="you@example.com" />
+                  <input class="form-control" id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" />
                 </div>
                 <div class="form-group">
                   <label class="form-label">Password *</label>
-                  <input class="form-control" id="authPassword" type="password" placeholder="Minimum 6 characters" />
+                  <input class="form-control" id="authPassword" type="password" autocomplete="${mode === "register" ? "new-password" : "current-password"}" placeholder="Minimum 6 characters" />
                 </div>
+                <div id="authInlineError" class="auth-error-banner hidden" role="alert" aria-live="assertive"></div>
                 <button class="btn btn-primary btn-block" id="emailAuthSubmitBtn" type="submit">
                   ${mode === "register" ? "Create Account" : "Sign In"}
                 </button>
@@ -4323,8 +4320,8 @@
             });
           };
 
-          document.getElementById("authTabLogin").addEventListener("click", () => { cleanupRecaptcha(); mode = "login"; renderAuthForm(); });
-          document.getElementById("authTabRegister").addEventListener("click", () => { cleanupRecaptcha(); mode = "register"; renderAuthForm(); });
+          document.getElementById("authTabLogin").addEventListener("click", () => { mode = "login"; renderAuthForm(); });
+          document.getElementById("authTabRegister").addEventListener("click", () => { mode = "register"; renderAuthForm(); });
           renderAuthForm();
         }
       });

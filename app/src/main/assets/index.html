@@ -1083,13 +1083,14 @@
       bottom: 0;
       left: 0;
       inset: 0;
-      background: rgba(15, 20, 26, 0.62);
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-      z-index: 1000;
+      background: rgba(15, 20, 26, 0.72);
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      z-index: 99999;
       display: none;
-      align-items: flex-end;
+      align-items: center;
       justify-content: center;
+      padding: 14px;
       overflow: hidden;
     }
     .modal-backdrop.open {
@@ -1098,20 +1099,17 @@
       opacity: 1;
       pointer-events: auto;
     }
-    @media (min-width: 640px) {
-      .modal-backdrop { align-items: center; padding: 20px; }
-    }
 
     .modal-sheet {
       position: relative;
-      z-index: 1002;
+      z-index: 100000;
       width: 100%;
       max-width: 640px;
-      max-height: 90%;
-      max-height: 90dvh;
+      max-height: 88vh;
+      max-height: 88dvh;
       background: var(--card);
       color: var(--text);
-      border-radius: 22px 22px 0 0;
+      border-radius: 22px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
@@ -1121,25 +1119,112 @@
       pointer-events: auto;
       animation: none;
     }
-    .auth-error-banner {
-      margin: 0 0 12px;
-      padding: 11px 13px;
-      border-radius: 12px;
-      background: #FEE2E2;
-      border: 1.5px solid #DC2626;
-      color: #991B1B;
+
+    /* Full-Screen Login / Register Page (no overlay, blur, animation, transform, or opacity) */
+    .auth-page {
+      display: none;
+      width: 100%;
+      min-height: 100vh;
+      background: #FFFFFF;
+      color: #111827;
+      padding: 20px 18px 36px;
+    }
+    .auth-page.active {
+      display: block;
+    }
+    .auth-page-wrap {
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto;
+    }
+    .auth-page-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #E5E7EB;
+    }
+    .auth-back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 10px;
+      background: #F3F4F6;
+      color: #111827;
+      border: 1px solid #D1D5DB;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .auth-page-title {
+      font-size: 20px;
+      font-weight: 800;
+      color: #111827;
+    }
+    .auth-page-label {
+      display: block;
       font-size: 13px;
       font-weight: 600;
-      line-height: 1.4;
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
+      color: #111827;
+      margin-bottom: 6px;
+    }
+    .auth-page-input {
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1.5px solid #D1D5DB;
+      background: #FFFFFF;
+      color: #111827;
+      font-size: 15px;
+      margin-bottom: 14px;
+      outline: none;
+    }
+    .auth-page-input:focus {
+      border-color: #20B982;
+    }
+    .auth-page-error {
+      display: none;
+      color: #DC2626;
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.45;
+      margin: 2px 0 14px;
       word-break: break-word;
     }
-    html[data-theme="dark"] .auth-error-banner {
-      background: rgba(220, 38, 38, 0.22);
-      border-color: #EF4444;
-      color: #FECACA;
+    .auth-page-error.visible {
+      display: block;
+    }
+    .auth-page-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 6px;
+    }
+    .auth-page-btn {
+      flex: 1;
+      min-height: 48px;
+      padding: 0 16px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+    }
+    .auth-page-btn-login {
+      background: #20B982;
+      color: #FFFFFF;
+    }
+    .auth-page-btn-register {
+      background: #111827;
+      color: #FFFFFF;
+    }
+    .auth-page-btn:disabled {
+      background: #9CA3AF;
+      color: #FFFFFF;
+      cursor: not-allowed;
     }
     @media (min-width: 640px) {
       .modal-sheet { border-radius: 22px; }
@@ -1288,7 +1373,7 @@
       top: 16px;
       left: 50%;
       transform: translateX(-50%);
-      z-index: 1200;
+      z-index: 100010;
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -1317,6 +1402,45 @@
 </head>
 <body>
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+  <div id="runtimeErrorBox" role="alert" style="display:none;position:fixed;left:10px;right:10px;bottom:80px;z-index:100030;background:#B91C1C;color:#FFFFFF;border:2px solid #FCA5A5;border-radius:12px;padding:12px 14px;font-family:monospace;font-size:12px;line-height:1.4;box-shadow:0 10px 28px rgba(0,0,0,0.45);max-height:40vh;overflow-y:auto;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+      <strong>Runtime Error</strong>
+      <button type="button" id="runtimeErrorCloseBtn" style="background:#7F1D1D;color:#FFFFFF;border:1px solid #FCA5A5;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;">Close</button>
+    </div>
+    <div id="runtimeErrorList" style="white-space:pre-wrap;word-break:break-word;"></div>
+  </div>
+  <script>
+    (function () {
+      var box = document.getElementById("runtimeErrorBox");
+      var list = document.getElementById("runtimeErrorList");
+      var closeBtn = document.getElementById("runtimeErrorCloseBtn");
+      var items = [];
+      if (closeBtn && box) {
+        closeBtn.addEventListener("click", function () { box.style.display = "none"; });
+      }
+      function showRuntimeErr(kind, msg) {
+        try {
+          if (!box || !list) return;
+          items.push("[" + kind + "] " + String(msg || "Unknown error"));
+          if (items.length > 8) items.shift();
+          list.textContent = items.join("\n\n");
+          box.style.display = "block";
+        } catch (e) {}
+      }
+      window.onerror = function (message, source, lineno, colno, error) {
+        var file = source ? String(source).split("/").pop() : "";
+        var loc = file ? " (" + file + ":" + (lineno || 0) + ":" + (colno || 0) + ")" : "";
+        var detail = error && error.message ? error.message : message;
+        showRuntimeErr("window.onerror", String(detail || "Script error") + loc);
+        return false;
+      };
+      window.addEventListener("unhandledrejection", function (event) {
+        var r = event && event.reason;
+        var msg = r && r.message ? r.message : (r && r.code ? "[" + r.code + "] " + String(r) : String(r || "Unhandled rejection"));
+        showRuntimeErr("unhandledrejection", msg);
+      });
+    })();
+  </script>
 
   <div class="app-shell" id="appShell">
     <div class="ptr-indicator" id="ptrIndicator">
@@ -1600,6 +1724,25 @@
     </nav>
   </div>
 
+  <!-- Full-Screen Login / Register Page -->
+  <section class="auth-page" id="authPage" aria-label="Login or Register" aria-hidden="true">
+    <div class="auth-page-wrap">
+      <div class="auth-page-top">
+        <button class="auth-back-btn" id="authBackBtn" type="button">← Back</button>
+        <h1 class="auth-page-title">Login / Register</h1>
+      </div>
+      <label class="auth-page-label" for="authPageEmail">Email</label>
+      <input class="auth-page-input" id="authPageEmail" type="email" autocomplete="email" placeholder="you@example.com" />
+      <label class="auth-page-label" for="authPagePassword">Password</label>
+      <input class="auth-page-input" id="authPagePassword" type="password" autocomplete="current-password" placeholder="Minimum 6 characters" />
+      <div class="auth-page-error" id="authPageError" role="alert" aria-live="assertive"></div>
+      <div class="auth-page-actions">
+        <button class="auth-page-btn auth-page-btn-login" id="authPageLoginBtn" type="button">Login</button>
+        <button class="auth-page-btn auth-page-btn-register" id="authPageRegisterBtn" type="button">Register</button>
+      </div>
+    </div>
+  </section>
+
   <!-- Reusable Native-Style Modal -->
   <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-hidden="true">
     <div class="modal-sheet" id="modalSheet">
@@ -1614,33 +1757,41 @@
     </div>
   </div>
 
-  <script type="module">
-    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import {
-      getAuth,
-      createUserWithEmailAndPassword,
-      signInWithEmailAndPassword,
-      signOut,
-      onAuthStateChanged,
-      updateProfile
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import {
-      getDatabase,
-      ref,
-      set,
-      get,
-      push,
-      update,
-      remove,
-      onValue,
-      off,
-      query,
-      orderByChild,
-      equalTo,
-      limitToLast,
-      increment,
-      runTransaction
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+  <script src="vendor/firebase-app-compat.js"></script>
+  <script src="vendor/firebase-auth-compat.js"></script>
+  <script src="vendor/firebase-database-compat.js"></script>
+  <script>
+    (function () {
+      if (typeof window.firebase === "undefined") {
+        throw new Error("Local Firebase SDK bundle failed to load.");
+      }
+      const initializeApp = (cfg) => window.firebase.initializeApp(cfg);
+      const getApps = () => window.firebase.apps || [];
+      const deleteApp = (app) => app.delete();
+      const getAuth = (app) => app.auth();
+      const createUserWithEmailAndPassword = (auth, email, pass) => auth.createUserWithEmailAndPassword(email, pass);
+      const signInWithEmailAndPassword = (auth, email, pass) => auth.signInWithEmailAndPassword(email, pass);
+      const signOut = (auth) => auth.signOut();
+      const onAuthStateChanged = (auth, cb) => auth.onAuthStateChanged(cb);
+      const updateProfile = (user, profile) => user.updateProfile(profile);
+      const getDatabase = (app) => app.database();
+      const ref = (db, path) => (path ? db.ref(path) : db.ref());
+      const set = (r, val) => r.set(val);
+      const get = (r) => r.once("value");
+      const push = (r, val) => (val === undefined ? r.push() : r.push(val));
+      const update = (r, val) => r.update(val);
+      const remove = (r) => r.remove();
+      const onValue = (q, cb, errCb) => {
+        const listener = (snap) => cb(snap);
+        q.on("value", listener, errCb);
+        return () => q.off("value", listener);
+      };
+      const orderByChild = (field) => (q) => q.orderByChild(field);
+      const equalTo = (val) => (q) => q.equalTo(val);
+      const limitToLast = (n) => (q) => q.limitToLast(n);
+      const query = (r, ...fns) => fns.reduce((acc, fn) => fn(acc), r);
+      const increment = (delta) => window.firebase.database.ServerValue.increment(delta);
+      const runTransaction = (r, updateFn) => r.transaction(updateFn);
 
     /* =========================================================
        1. CONFIGURATION & DEFAULT CONSTANTS
@@ -3654,7 +3805,7 @@
       }
     }
 
-    document.getElementById("sellLoginBtn").addEventListener("click", openAuthModal);
+    document.getElementById("sellLoginBtn").addEventListener("click", openAuthPage);
 
     function clearFormErrors() {
       document.querySelectorAll(".field-error").forEach(el => {
@@ -4087,7 +4238,7 @@
             <p>Access real-time buyer &amp; seller chats and personal notifications.</p>
             <button class="btn btn-primary" id="inboxLoginBtn" type="button">Login / Register</button>
           </div>`;
-        document.getElementById("inboxLoginBtn").addEventListener("click", openAuthModal);
+        document.getElementById("inboxLoginBtn").addEventListener("click", openAuthPage);
         return;
       }
 
@@ -4163,7 +4314,7 @@
         return false;
       }
       if (!state.user) {
-        openAuthModal();
+        openAuthPage();
         return false;
       }
       return true;
@@ -4200,132 +4351,108 @@
       }
     }
 
-    function openAuthModal() {
-      if (!state.firebaseReady) {
-        openFirebaseSetupModal();
+    const appShellEl = document.getElementById("appShell");
+    const authPageEl = document.getElementById("authPage");
+    const authPageEmailEl = document.getElementById("authPageEmail");
+    const authPagePasswordEl = document.getElementById("authPagePassword");
+    const authPageErrorEl = document.getElementById("authPageError");
+    const authPageLoginBtn = document.getElementById("authPageLoginBtn");
+    const authPageRegisterBtn = document.getElementById("authPageRegisterBtn");
+    const authBackBtn = document.getElementById("authBackBtn");
+
+    function setAuthPageError(msg) {
+      if (!authPageErrorEl) return;
+      if (!msg) {
+        authPageErrorEl.textContent = "";
+        authPageErrorEl.classList.remove("visible");
         return;
       }
-      let mode = "login"; // login | register
-      openModal({
-        title: "Welcome to ReStore",
-        bodyHtml: `
-          <div class="tab-bar">
-            <button class="tab-pill active" id="authTabLogin" type="button">Login</button>
-            <button class="tab-pill" id="authTabRegister" type="button">Register</button>
-          </div>
-          <div id="authFormContainer"></div>
-        `,
-        onOpen: () => {
-          const container = document.getElementById("authFormContainer");
-
-          const setAuthError = (msg) => {
-            const errorBox = document.getElementById("authInlineError");
-            if (!errorBox) return;
-            if (!msg) {
-              errorBox.textContent = "";
-              errorBox.classList.add("hidden");
-              return;
-            }
-            errorBox.innerHTML = `<i class="fa-solid fa-circle-exclamation" style="margin-top:2px;flex-shrink:0;"></i><span>${escapeHtml(msg)}</span>`;
-            errorBox.classList.remove("hidden");
-            if (typeof errorBox.scrollIntoView === "function") {
-              errorBox.scrollIntoView({ block: "nearest" });
-            }
-          };
-
-          const renderAuthForm = () => {
-            document.getElementById("authTabLogin").classList.toggle("active", mode === "login");
-            document.getElementById("authTabRegister").classList.toggle("active", mode === "register");
-
-            container.innerHTML = `
-              <form id="emailAuthForm" novalidate>
-                ${mode === "register" ? `
-                  <div class="form-group">
-                    <label class="form-label">Full Name *</label>
-                    <input class="form-control" id="authName" type="text" placeholder="Rahul Sharma" />
-                  </div>
-                  <div class="form-row">
-                    <div class="form-group">
-                      <label class="form-label">Phone Number *</label>
-                      <input class="form-control" id="authPhone" type="tel" placeholder="+91 9876543210" />
-                    </div>
-                    <div class="form-group">
-                      <label class="form-label">City *</label>
-                      <select class="form-control" id="authCity">
-                        ${INITIAL_CITIES.filter(c => c.name !== "All Cities").map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join("")}
-                      </select>
-                    </div>
-                  </div>
-                ` : ""}
-                <div class="form-group">
-                  <label class="form-label">Email Address *</label>
-                  <input class="form-control" id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" />
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Password *</label>
-                  <input class="form-control" id="authPassword" type="password" autocomplete="${mode === "register" ? "new-password" : "current-password"}" placeholder="Minimum 6 characters" />
-                </div>
-                <div id="authInlineError" class="auth-error-banner hidden" role="alert" aria-live="assertive"></div>
-                <button class="btn btn-primary btn-block" id="emailAuthSubmitBtn" type="submit">
-                  ${mode === "register" ? "Create Account" : "Sign In"}
-                </button>
-              </form>
-            `;
-
-            document.getElementById("emailAuthForm").addEventListener("submit", async (e) => {
-              e.preventDefault();
-              setAuthError("");
-              const email = document.getElementById("authEmail").value.trim();
-              const pass = document.getElementById("authPassword").value;
-              const btn = document.getElementById("emailAuthSubmitBtn");
-              const idleLabel = mode === "register" ? "Create Account" : "Sign In";
-
-              if (!email || !pass) {
-                const msg = "Please enter both email address and password.";
-                setAuthError(msg);
-                showToast(msg, "error");
-                return;
-              }
-
-              btn.disabled = true;
-              btn.textContent = mode === "register" ? "Creating Account..." : "Signing In...";
-              try {
-                if (mode === "register") {
-                  const name = document.getElementById("authName").value.trim();
-                  const phone = document.getElementById("authPhone").value.trim();
-                  const city = document.getElementById("authCity").value;
-                  if (name.length < 2) throw new Error("Please enter your full name (at least 2 characters).");
-                  if (!phone) throw new Error("Please enter your phone number.");
-                  const cred = await createUserWithEmailAndPassword(state.auth, email, pass);
-                  await updateProfile(cred.user, { displayName: name });
-                  // Never store password in RTDB!
-                  await set(ref(state.db, `users/${cred.user.uid}`), {
-                    name, email, phone, photoURL: "", city,
-                    blocked: false, premiumSeller: false, createdAt: Date.now()
-                  });
-                  showToast("Account created! Welcome to ReStore.", "success");
-                } else {
-                  await signInWithEmailAndPassword(state.auth, email, pass);
-                  showToast("Signed in successfully!", "success");
-                }
-                closeModal();
-              } catch (err) {
-                const readable = formatFirebaseAuthError(err);
-                setAuthError(readable);
-                showToast(readable, "error");
-              } finally {
-                btn.disabled = false;
-                btn.textContent = idleLabel;
-              }
-            });
-          };
-
-          document.getElementById("authTabLogin").addEventListener("click", () => { mode = "login"; renderAuthForm(); });
-          document.getElementById("authTabRegister").addEventListener("click", () => { mode = "register"; renderAuthForm(); });
-          renderAuthForm();
-        }
-      });
+      authPageErrorEl.textContent = msg;
+      authPageErrorEl.classList.add("visible");
     }
+
+    function openAuthPage() {
+      closeModal();
+      setAuthPageError("");
+      if (appShellEl) appShellEl.style.display = "none";
+      if (authPageEl) {
+        authPageEl.classList.add("active");
+        authPageEl.setAttribute("aria-hidden", "false");
+      }
+      window.scrollTo(0, 0);
+    }
+
+    function closeAuthPage() {
+      if (authPageEl) {
+        authPageEl.classList.remove("active");
+        authPageEl.setAttribute("aria-hidden", "true");
+      }
+      if (appShellEl) appShellEl.style.display = "";
+      setAuthPageError("");
+    }
+
+    async function submitEmailAuth(action) {
+      setAuthPageError("");
+      if (!state.firebaseReady || !state.auth) {
+        setAuthPageError("Firebase is not initialized yet. Please wait or check connection.");
+        return;
+      }
+      const email = (authPageEmailEl ? authPageEmailEl.value : "").trim();
+      const pass = authPagePasswordEl ? authPagePasswordEl.value : "";
+      if (!email || !pass) {
+        setAuthPageError("Please enter both email address and password.");
+        return;
+      }
+
+      authPageLoginBtn.disabled = true;
+      authPageRegisterBtn.disabled = true;
+      authPageLoginBtn.textContent = action === "login" ? "Logging in..." : "Login";
+      authPageRegisterBtn.textContent = action === "register" ? "Registering..." : "Register";
+
+      try {
+        if (action === "register") {
+          const cred = await createUserWithEmailAndPassword(state.auth, email, pass);
+          const derivedName = email.split("@")[0] || "ReStore User";
+          await updateProfile(cred.user, { displayName: derivedName }).catch(() => {});
+          await set(ref(state.db, `users/${cred.user.uid}`), {
+            name: derivedName,
+            email,
+            phone: "",
+            photoURL: "",
+            city: state.selectedCity !== "All Cities" ? state.selectedCity : "Mumbai",
+            blocked: false,
+            premiumSeller: false,
+            createdAt: Date.now()
+          });
+          showToast("Account created! Welcome to ReStore.", "success");
+        } else {
+          await signInWithEmailAndPassword(state.auth, email, pass);
+          showToast("Signed in successfully!", "success");
+        }
+        closeAuthPage();
+      } catch (err) {
+        setAuthPageError(formatFirebaseAuthError(err));
+      } finally {
+        authPageLoginBtn.disabled = false;
+        authPageRegisterBtn.disabled = false;
+        authPageLoginBtn.textContent = "Login";
+        authPageRegisterBtn.textContent = "Register";
+      }
+    }
+
+    if (authBackBtn) authBackBtn.addEventListener("click", closeAuthPage);
+    if (authPageLoginBtn) authPageLoginBtn.addEventListener("click", () => submitEmailAuth("login"));
+    if (authPageRegisterBtn) authPageRegisterBtn.addEventListener("click", () => submitEmailAuth("register"));
+    [authPageEmailEl, authPagePasswordEl].forEach((inp) => {
+      if (inp) {
+        inp.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            submitEmailAuth("login");
+          }
+        });
+      }
+    });
 
     function openEditProfileModal() {
       if (!requireAuth()) return;
@@ -4403,7 +4530,7 @@
           <button class="btn btn-sm" id="openEditProfBtn" style="background:rgba(255,255,255,0.2);color:#fff;" type="button">Edit</button>
         </div>
       ` : `
-        <div class="profile-hero">
+        <div class="profile-hero" id="profGuestCard" style="cursor:pointer;">
           <div class="avatar-lg"><i class="fa-solid fa-user"></i></div>
           <div style="flex:1;">
             <div style="font-size:18px;font-weight:800;">Guest User</div>
@@ -4505,7 +4632,15 @@
 
       container.innerHTML = headerCard + tabs + tabBody;
 
-      if (document.getElementById("profLoginBtn")) document.getElementById("profLoginBtn").addEventListener("click", openAuthModal);
+      if (document.getElementById("profGuestCard")) {
+        document.getElementById("profGuestCard").addEventListener("click", openAuthPage);
+      }
+      if (document.getElementById("profLoginBtn")) {
+        document.getElementById("profLoginBtn").addEventListener("click", (e) => {
+          e.stopPropagation();
+          openAuthPage();
+        });
+      }
       if (document.getElementById("openEditProfBtn")) document.getElementById("openEditProfBtn").addEventListener("click", openEditProfileModal);
       if (document.getElementById("profLogoutBtn")) {
         document.getElementById("profLogoutBtn").addEventListener("click", async () => {
@@ -4569,6 +4704,7 @@
     applyLanguage();
     renderAllViews();
     initFirebase();
+    })();
   </script>
 </body>
 </html>

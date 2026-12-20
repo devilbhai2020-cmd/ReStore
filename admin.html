@@ -390,8 +390,10 @@
       bottom: 0;
       left: 0;
       inset: 0;
-      background: rgba(15, 20, 26, 0.62);
-      z-index: 1000;
+      background: rgba(15, 20, 26, 0.72);
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      z-index: 99999;
       display: none;
       align-items: center;
       justify-content: center;
@@ -406,11 +408,11 @@
     }
     .modal-box {
       position: relative;
-      z-index: 1001;
+      z-index: 100000;
       width: 100%;
       max-width: 580px;
-      max-height: 90%;
-      max-height: 90dvh;
+      max-height: 88vh;
+      max-height: 88dvh;
       background: var(--card);
       color: var(--text);
       border-radius: 20px;
@@ -452,7 +454,7 @@
       position: fixed;
       top: 16px;
       right: 16px;
-      z-index: 1200;
+      z-index: 100010;
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -482,6 +484,45 @@
 </head>
 <body>
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+  <div id="runtimeErrorBox" role="alert" style="display:none;position:fixed;left:12px;right:12px;bottom:16px;z-index:100030;background:#B91C1C;color:#FFFFFF;border:2px solid #FCA5A5;border-radius:12px;padding:12px 14px;font-family:monospace;font-size:12px;line-height:1.4;box-shadow:0 10px 28px rgba(0,0,0,0.45);max-height:40vh;overflow-y:auto;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+      <strong>Runtime Error</strong>
+      <button type="button" id="runtimeErrorCloseBtn" style="background:#7F1D1D;color:#FFFFFF;border:1px solid #FCA5A5;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;">Close</button>
+    </div>
+    <div id="runtimeErrorList" style="white-space:pre-wrap;word-break:break-word;"></div>
+  </div>
+  <script>
+    (function () {
+      var box = document.getElementById("runtimeErrorBox");
+      var list = document.getElementById("runtimeErrorList");
+      var closeBtn = document.getElementById("runtimeErrorCloseBtn");
+      var items = [];
+      if (closeBtn && box) {
+        closeBtn.addEventListener("click", function () { box.style.display = "none"; });
+      }
+      function showRuntimeErr(kind, msg) {
+        try {
+          if (!box || !list) return;
+          items.push("[" + kind + "] " + String(msg || "Unknown error"));
+          if (items.length > 8) items.shift();
+          list.textContent = items.join("\n\n");
+          box.style.display = "block";
+        } catch (e) {}
+      }
+      window.onerror = function (message, source, lineno, colno, error) {
+        var file = source ? String(source).split("/").pop() : "";
+        var loc = file ? " (" + file + ":" + (lineno || 0) + ":" + (colno || 0) + ")" : "";
+        var detail = error && error.message ? error.message : message;
+        showRuntimeErr("window.onerror", String(detail || "Script error") + loc);
+        return false;
+      };
+      window.addEventListener("unhandledrejection", function (event) {
+        var r = event && event.reason;
+        var msg = r && r.message ? r.message : (r && r.code ? "[" + r.code + "] " + String(r) : String(r || "Unhandled rejection"));
+        showRuntimeErr("unhandledrejection", msg);
+      });
+    })();
+  </script>
 
   <!-- ADMIN LOGIN SCREEN -->
   <section class="auth-screen" id="adminAuthScreen">
@@ -571,10 +612,33 @@
     </div>
   </div>
 
-  <script type="module">
-    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getDatabase, ref, get, set, push, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+  <script src="vendor/firebase-app-compat.js"></script>
+  <script src="vendor/firebase-auth-compat.js"></script>
+  <script src="vendor/firebase-database-compat.js"></script>
+  <script>
+    (function () {
+      if (typeof window.firebase === "undefined") {
+        throw new Error("Local Firebase SDK bundle failed to load.");
+      }
+      const initializeApp = (cfg) => window.firebase.initializeApp(cfg);
+      const getApps = () => window.firebase.apps || [];
+      const deleteApp = (app) => app.delete();
+      const getAuth = (app) => app.auth();
+      const signInWithEmailAndPassword = (auth, email, pass) => auth.signInWithEmailAndPassword(email, pass);
+      const signOut = (auth) => auth.signOut();
+      const onAuthStateChanged = (auth, cb) => auth.onAuthStateChanged(cb);
+      const getDatabase = (app) => app.database();
+      const ref = (db, path) => (path ? db.ref(path) : db.ref());
+      const get = (r) => r.once("value");
+      const set = (r, val) => r.set(val);
+      const push = (r, val) => (val === undefined ? r.push() : r.push(val));
+      const update = (r, val) => r.update(val);
+      const remove = (r) => r.remove();
+      const onValue = (q, cb, errCb) => {
+        const listener = (snap) => cb(snap);
+        q.on("value", listener, errCb);
+        return () => q.off("value", listener);
+      };
 
     const DEFAULT_FIREBASE_CONFIG = {
       apiKey: "AIzaSyDmtl3rH-GcMPDy35u_7HCB6q5gp2bkTUs",
@@ -1731,6 +1795,7 @@
     /* BOOT */
     applyTheme();
     initFirebase();
+    })();
   </script>
 </body>
 </html>

@@ -1,0 +1,154 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "admins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+
+    "users": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false && (root.child('admins').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('role').val() === 'admin')",
+      "$uid": {
+        ".read": "auth != null && ($uid === auth.uid || (root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false && (root.child('admins').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('role').val() === 'admin')))",
+        ".write": "auth != null && ((root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false && (root.child('admins').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('role').val() === 'admin')) || ($uid === auth.uid && newData.exists() && ((!data.exists() && newData.child('blocked').val() !== true && newData.child('premiumSeller').val() !== true) || (data.exists() && newData.child('blocked').val() === data.child('blocked').val() && newData.child('premiumSeller').val() === data.child('premiumSeller').val()))))"
+      }
+    },
+
+    "blockedUsers": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false",
+      "$uid": {
+        ".read": "auth != null && ($uid === auth.uid || root.child('admins').child(auth.uid).exists())",
+        ".write": "auth != null && root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false && (root.child('admins').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('role').val() === 'admin')"
+      }
+    },
+
+    "products": {
+      ".read": true,
+      ".indexOn": ["createdAt", "category", "sellerId", "status"],
+      "$productId": {
+        ".write": "auth != null && ((root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false && (root.child('admins').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('role').val() === 'admin')) || (!data.exists() && newData.exists() && newData.child('sellerId').val() === auth.uid && !root.child('blockedUsers').child(auth.uid).exists()) || (data.exists() && data.child('sellerId').val() === auth.uid && (!newData.exists() || newData.child('sellerId').val() === auth.uid)))"
+      }
+    },
+
+    "categories": {
+      ".read": true,
+      ".write": "auth != null && root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false && (root.child('admins').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('role').val() === 'admin')"
+    },
+
+    "subcategories": {
+      ".read": true,
+      ".write": "auth != null && root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false && (root.child('admins').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('role').val() === 'admin')"
+    },
+
+    "banners": {
+      ".read": true,
+      ".write": "auth != null && root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false && (root.child('admins').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('role').val() === 'admin')"
+    },
+
+    "settings": {
+      "app": {
+        ".read": true,
+        ".write": "auth != null && root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false && (root.child('admins').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('role').val() === 'admin')"
+      }
+    },
+
+    "alerts": {
+      ".read": true,
+      ".indexOn": ["createdAt"],
+      "$alertId": {
+        ".write": "auth != null && (!data.exists() || (root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false))"
+      }
+    },
+
+    "analytics": {
+      "$productId": {
+        ".read": true,
+        ".write": "auth != null"
+      }
+    },
+
+    "reviews": {
+      "$sellerId": {
+        ".read": true,
+        "$reviewerId": {
+          ".write": "auth != null && auth.uid === $reviewerId && auth.uid !== $sellerId"
+        }
+      }
+    },
+
+    "reports": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false && (root.child('admins').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('role').val() === 'admin')",
+      "$reportId": {
+        ".write": "auth != null && ((!data.exists() && newData.child('reporterId').val() === auth.uid) || (root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false && (root.child('admins').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('role').val() === 'admin')))"
+      }
+    },
+
+    "wishlists": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && ($uid === auth.uid || (root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false))"
+      }
+    },
+
+    "userBlocks": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && ($uid === auth.uid || (root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false))"
+      }
+    },
+
+    "notifications": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && ($uid === auth.uid || (root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false))",
+        "$notifId": {
+          ".write": "auth != null && !data.exists() && newData.exists()"
+        }
+      }
+    },
+
+    "userChats": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$chatId": {
+          ".write": "auth != null && ($uid === auth.uid || root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true || (root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false))"
+        }
+      }
+    },
+
+    "chats": {
+      "$chatId": {
+        ".read": "auth != null && (data.child('participants').child(auth.uid).val() === true || root.child('admins').child(auth.uid).exists())",
+        ".write": "auth != null && ((!data.exists() && newData.child('participants').child(auth.uid).val() === true) || (data.exists() && data.child('participants').child(auth.uid).val() === true))"
+      }
+    },
+
+    "messages": {
+      "$chatId": {
+        ".read": "auth != null && root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true",
+        "$msgId": {
+          ".write": "auth != null && !data.exists() && newData.child('senderId').val() === auth.uid && root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true"
+        }
+      }
+    },
+
+    "transactions": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && ($uid === auth.uid || root.child('admins').child(auth.uid).exists())"
+      }
+    },
+
+    "privateContacts": {
+      "$productId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (root.child('products').child($productId).child('sellerId').val() === auth.uid || (data.exists() && data.child('sellerId').val() === auth.uid && !newData.exists()) || (root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false && (root.child('admins').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('role').val() === 'admin')))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['sellerId']) && newData.child('sellerId').isString() && (!newData.child('phone').exists() || newData.child('phone').isString()))"
+      }
+    }
+  }
+}

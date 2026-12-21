@@ -549,8 +549,7 @@
         </button>
       </form>
 
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--border);font-size:12.5px;">
-        <button class="btn btn-outline btn-sm" id="openAdminFbConfigBtn" type="button"><i class="fa-solid fa-plug"></i> Firebase Config</button>
+      <div style="display:flex;justify-content:flex-end;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--border);font-size:12.5px;">
         <a href="index.html" style="color:var(--primary);font-weight:600;"><i class="fa-solid fa-store"></i> User Marketplace</a>
       </div>
     </div>
@@ -592,7 +591,6 @@
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
           <button class="icon-btn" id="adminThemeBtn" type="button" aria-label="Toggle Theme"><i class="fa-solid fa-moon" id="adminThemeIcon"></i></button>
-          <button class="icon-btn" id="adminConfigTopBtn" type="button" aria-label="Firebase Config"><i class="fa-solid fa-database"></i></button>
         </div>
       </header>
 
@@ -640,7 +638,7 @@
         return () => q.off("value", listener);
       };
 
-    const DEFAULT_FIREBASE_CONFIG = {
+    const FIREBASE_CONFIG = Object.freeze({
       apiKey: "AIzaSyDmtl3rH-GcMPDy35u_7HCB6q5gp2bkTUs",
       authDomain: "restore-7092.firebaseapp.com",
       databaseURL: "https://restore-7092-default-rtdb.asia-southeast1.firebasedatabase.app",
@@ -648,10 +646,9 @@
       storageBucket: "restore-7092.firebasestorage.app",
       messagingSenderId: "663356530655",
       appId: "1:663356530655:web:91fa28221aaa7d2ad6ee6a"
-    };
+    });
 
     const STORAGE_KEYS = {
-      FIREBASE_CFG: "rebuy_firebase_config",
       THEME: "rebuy_admin_theme"
     };
 
@@ -741,61 +738,6 @@
       el.innerHTML = `<i class="fa-solid ${type === "success" ? "fa-circle-check" : type === "error" ? "fa-circle-exclamation" : "fa-circle-info"}"></i><span>${escapeHtml(msg)}</span>`;
       stack.appendChild(el);
       setTimeout(() => el.remove(), 3400);
-    }
-
-    function getSavedConfig() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEYS.FIREBASE_CFG);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && isConfigValid(parsed)) return parsed;
-        }
-      } catch {}
-      return DEFAULT_FIREBASE_CONFIG;
-    }
-
-    function isValidDatabaseUrl(url) {
-      if (typeof url !== "string") return false;
-      const trimmed = url.trim().replace(/\/+$/, "");
-      if (!trimmed || trimmed.includes("YOUR_")) return false;
-      try {
-        const parsed = new URL(trimmed);
-        return parsed.protocol === "https:" &&
-          (parsed.hostname.endsWith(".firebaseio.com") || parsed.hostname.endsWith(".firebasedatabase.app"));
-      } catch { return false; }
-    }
-
-    function isConfigValid(cfg) {
-      if (!cfg || typeof cfg !== "object") return false;
-      const hasApiKey = typeof cfg.apiKey === "string" && cfg.apiKey.trim().length >= 10 && !cfg.apiKey.includes("YOUR_");
-      const hasAuthDomain = typeof cfg.authDomain === "string" && cfg.authDomain.includes(".") && !cfg.authDomain.includes("YOUR_");
-      const hasDbUrl = isValidDatabaseUrl(cfg.databaseURL);
-      const hasProjectId = typeof cfg.projectId === "string" && cfg.projectId.trim().length >= 3 && !cfg.projectId.includes("YOUR_");
-      const hasAppId = typeof cfg.appId === "string" && cfg.appId.includes(":") && !cfg.appId.includes("YOUR_");
-      return hasApiKey && hasAuthDomain && hasDbUrl && hasProjectId && hasAppId;
-    }
-
-    function parseFirebaseConfigInput(raw) {
-      if (typeof raw !== "string") return null;
-      let text = raw.trim();
-      const firstBrace = text.indexOf("{");
-      const lastBrace = text.lastIndexOf("}");
-      if (firstBrace === -1 || lastBrace <= firstBrace) return null;
-      text = text.slice(firstBrace, lastBrace + 1);
-      try {
-        const parsed = JSON.parse(text);
-        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
-      } catch {}
-      try {
-        const normalized = text
-          .replace(/(^|[\r\n])\s*\/\/[^\n\r]*/g, "$1")
-          .replace(/\/\*[\s\S]*?\*\//g, "")
-          .replace(/([\{,]\s*)([a-zA-Z_][a-zA-Z0-9_]*)\s*:/g, '$1"$2":')
-          .replace(/'([^'\\]*(?:\\.[^'\\]*)*)'/g, '"$1"')
-          .replace(/,\s*([}\]])/g, "$1");
-        const parsed = JSON.parse(normalized);
-        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
-      } catch { return null; }
     }
 
     /* =========================================================
@@ -897,115 +839,88 @@
       detachDataListeners();
     }
 
-    function openFirebaseConfigModal() {
-      const cfg = getSavedConfig();
-      openModal({
-        title: "Firebase Configuration",
-        bodyHtml: `
-          <div class="form-group">
-            <label class="form-label">Paste Firebase Config JSON</label>
-            <textarea class="form-control" id="admFbPaste" placeholder='{"apiKey":"...","authDomain":"restore-7092.firebaseapp.com","databaseURL":"https://...","projectId":"restore-7092","messagingSenderId":"...","appId":"..."}'></textarea>
-          </div>
-          <div class="form-group"><label class="form-label">API Key *</label><input class="form-control" id="admApiKey" value="${escapeHtml(cfg.apiKey || "")}" /></div>
-          <div class="form-group"><label class="form-label">Auth Domain *</label><input class="form-control" id="admAuthDomain" value="${escapeHtml(cfg.authDomain || "")}" /></div>
-          <div class="form-group"><label class="form-label">Database URL *</label><input class="form-control" id="admDbUrl" value="${escapeHtml(cfg.databaseURL || "")}" /></div>
-          <div class="form-row">
-            <div class="form-group"><label class="form-label">Project ID *</label><input class="form-control" id="admProjId" value="${escapeHtml(cfg.projectId || "")}" /></div>
-            <div class="form-group"><label class="form-label">App ID *</label><input class="form-control" id="admAppId" value="${escapeHtml(cfg.appId || "")}" /></div>
-          </div>
-          <div class="form-group"><label class="form-label">Messaging Sender ID (Optional)</label><input class="form-control" id="admSenderId" value="${escapeHtml(cfg.messagingSenderId || "")}" /></div>
-        `,
-        footerHtml: `<button class="btn btn-primary" id="saveAdmFbBtn" type="button">Save &amp; Connect</button>`,
-        onOpen: () => {
-          document.getElementById("admFbPaste").addEventListener("input", (e) => {
-            const parsed = parseFirebaseConfigInput(e.target.value);
-            if (parsed) {
-              if (parsed.apiKey) document.getElementById("admApiKey").value = parsed.apiKey;
-              if (parsed.authDomain) document.getElementById("admAuthDomain").value = parsed.authDomain;
-              if (parsed.databaseURL) document.getElementById("admDbUrl").value = parsed.databaseURL;
-              if (parsed.projectId) document.getElementById("admProjId").value = parsed.projectId;
-              if (parsed.appId) document.getElementById("admAppId").value = parsed.appId;
-              if (parsed.messagingSenderId) document.getElementById("admSenderId").value = parsed.messagingSenderId;
-            }
-          });
-          document.getElementById("saveAdmFbBtn").addEventListener("click", () => {
-            const newCfg = {
-              apiKey: document.getElementById("admApiKey").value.trim(),
-              authDomain: document.getElementById("admAuthDomain").value.trim(),
-              databaseURL: document.getElementById("admDbUrl").value.trim().replace(/\/+$/, ""),
-              projectId: document.getElementById("admProjId").value.trim(),
-              messagingSenderId: document.getElementById("admSenderId").value.trim(),
-              appId: document.getElementById("admAppId").value.trim()
-            };
-            if (!isConfigValid(newCfg)) {
-              showToast("Provide valid API Key, Auth Domain, Project ID, App ID, and HTTPS Firebase Database URL.", "error");
-              return;
-            }
-            localStorage.setItem(STORAGE_KEYS.FIREBASE_CFG, JSON.stringify(newCfg));
-            closeModal();
-            initFirebase();
-          });
-        }
-      });
-    }
-
-    document.getElementById("openAdminFbConfigBtn").addEventListener("click", openFirebaseConfigModal);
-    document.getElementById("adminConfigTopBtn").addEventListener("click", openFirebaseConfigModal);
-
     function setAdminConnectionStatus(kind, text) {
       const statusEl = document.getElementById("fbConfigStatusBox");
-      if (kind === "connected") {
-        statusEl.innerHTML = `<div style="padding:8px 12px;border-radius:10px;background:var(--primary-soft);font-size:12px;"><i class="fa-solid fa-circle-check" style="color:var(--primary)"></i> ${escapeHtml(text)}</div>`;
-      } else if (kind === "connecting") {
-        statusEl.innerHTML = `<div style="padding:8px 12px;border-radius:10px;background:rgba(245,166,35,0.14);color:var(--text);font-size:12px;"><i class="fa-solid fa-spinner fa-spin" style="color:var(--warning)"></i> ${escapeHtml(text)}</div>`;
+      if (!statusEl) return;
+      if (!navigator.onLine) {
+        statusEl.innerHTML = `<div style="padding:10px 12px;border-radius:10px;background:rgba(245,166,35,0.14);color:var(--text);font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;"><span><i class="fa-solid fa-wifi" style="color:var(--warning)"></i> Offline: Check your internet connection.</span><button class="btn btn-outline btn-sm" id="admRetryConnBtn" type="button">Retry</button></div>`;
+        document.getElementById("admRetryConnBtn").addEventListener("click", initFirebase);
+        return;
+      }
+      if (kind === "connected" || kind === "") {
+        statusEl.innerHTML = "";
+      } else if (kind === "warn") {
+        statusEl.innerHTML = `<div style="padding:10px 12px;border-radius:10px;background:rgba(245,166,35,0.14);color:var(--text);font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;"><span><i class="fa-solid fa-clock" style="color:var(--warning)"></i> ${escapeHtml(text)}</span><button class="btn btn-outline btn-sm" id="admRetryConnBtn" type="button">Retry</button></div>`;
+        document.getElementById("admRetryConnBtn").addEventListener("click", initFirebase);
       } else {
-        statusEl.innerHTML = `<div style="padding:10px 12px;border-radius:10px;background:rgba(231,76,60,0.12);color:var(--text);font-size:12.5px;"><i class="fa-solid fa-triangle-exclamation" style="color:var(--error)"></i> ${escapeHtml(text)}</div>`;
+        statusEl.innerHTML = `<div style="padding:10px 12px;border-radius:10px;background:rgba(231,76,60,0.12);color:var(--text);font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;"><span><i class="fa-solid fa-triangle-exclamation" style="color:var(--error)"></i> ${escapeHtml(text)}</span><button class="btn btn-outline btn-sm" id="admRetryConnBtn" type="button">Retry</button></div>`;
+        document.getElementById("admRetryConnBtn").addEventListener("click", initFirebase);
       }
     }
 
-    async function initFirebase() {
-      detachAllListeners();
-      state.firebaseReady = false;
-      state.firebaseConnected = false;
-      const cfg = getSavedConfig();
+    let adminConnTimeout = null;
 
-      if (!isConfigValid(cfg)) {
-        setAdminConnectionStatus("error", "Firebase is not fully configured yet. Click Firebase Config below to connect restore-7092.");
-        return;
+    function initFirebase() {
+      if (adminConnTimeout) {
+        clearTimeout(adminConnTimeout);
+        adminConnTimeout = null;
       }
 
-      setAdminConnectionStatus("connecting", `Connecting to ${cfg.projectId}...`);
+      if (!navigator.onLine) {
+        setAdminConnectionStatus("warn", "Offline");
+      } else {
+        setAdminConnectionStatus("", "");
+      }
 
       try {
-        for (const a of getApps()) await deleteApp(a);
-        state.app = initializeApp(cfg);
-        state.auth = getAuth(state.app);
-        state.db = getDatabase(state.app);
-        state.firebaseReady = true;
+        if (!state.app) {
+          const existing = getApps();
+          state.app = existing.length > 0 ? existing[0] : initializeApp(FIREBASE_CONFIG);
+          state.auth = getAuth(state.app);
+          state.db = getDatabase(state.app);
+          state.firebaseReady = true;
+        }
 
-        // Verify live RTDB connection before displaying Connected
+        if (!state.firebaseConnected && navigator.onLine) {
+          adminConnTimeout = setTimeout(() => {
+            if (!state.firebaseConnected) {
+              setAdminConnectionStatus("warn", "Connection timed out.");
+            }
+          }, 10000);
+        }
+
+        if (state.connUnsub) {
+          try { state.connUnsub(); } catch {}
+        }
         state.connUnsub = onValue(ref(state.db, ".info/connected"), (snap) => {
           const connected = Boolean(snap.val());
           state.firebaseConnected = connected;
           if (connected) {
-            setAdminConnectionStatus("connected", `Connected to ${cfg.projectId}`);
-          } else {
-            setAdminConnectionStatus("connecting", `Waiting for Realtime Database connection (${cfg.projectId})...`);
+            if (adminConnTimeout) {
+              clearTimeout(adminConnTimeout);
+              adminConnTimeout = null;
+            }
+            setAdminConnectionStatus("connected", "");
+          } else if (!navigator.onLine) {
+            setAdminConnectionStatus("warn", "Offline");
           }
         }, (err) => {
           state.firebaseConnected = false;
           setAdminConnectionStatus("error", `Database connection error: ${err.message}`);
         });
 
-        // Kept separately in state.authUnsub so logout never breaks re-login!
-        state.authUnsub = onAuthStateChanged(state.auth, async (user) => {
-          detachDataListeners();
-          if (!user) {
-            showLoginScreen();
-            return;
-          }
-          await verifyAdminRole(user);
-        });
+        if (!state.authUnsub) {
+          state.authUnsub = onAuthStateChanged(state.auth, async (user) => {
+            detachDataListeners();
+            if (!user) {
+              showLoginScreen();
+              return;
+            }
+            await verifyAdminRole(user);
+          }, (err) => {
+            showToast("Auth error: " + (err && err.message ? err.message : "Unknown"), "error");
+          });
+        }
       } catch (err) {
         state.firebaseReady = false;
         state.firebaseConnected = false;
@@ -1019,10 +934,11 @@
       try {
         const snap = await get(ref(state.db, `admins/${user.uid}`));
         const roleData = snap.val();
-        if (!snap.exists() || roleData?.role !== "admin" || roleData?.active !== true) {
-          await signOut(state.auth);
-          showLoginScreen();
-          showToast("Unauthorized: This account does not have active admin privileges in /admins/{uid}.", "error");
+        const isActiveAdmin = snap.exists() && (roleData === true || (roleData && roleData.role === "admin" && roleData.active !== false));
+        if (!isActiveAdmin) {
+          await signOut(state.auth).catch(() => {});
+          showToast("Access denied: Admins only. Redirecting to ReStore...", "error");
+          window.location.replace("index.html");
           return;
         }
         state.adminUser = user;
@@ -1031,9 +947,9 @@
         document.getElementById("adminDashboardShell").classList.remove("hidden");
         attachAdminDataListeners();
       } catch (err) {
-        await signOut(state.auth);
-        showLoginScreen();
-        showToast("Admin verification failed: " + err.message, "error");
+        await signOut(state.auth).catch(() => {});
+        showToast("Admin verification failed. Redirecting...", "error");
+        window.location.replace("index.html");
       }
     }
 
@@ -1046,8 +962,8 @@
     document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!state.firebaseReady) {
-        showToast("Configure Firebase first.", "warning");
-        openFirebaseConfigModal();
+        initFirebase();
+        showToast("Connecting to Firebase...", "warning");
         return;
       }
       const email = document.getElementById("adminEmail").value.trim();
@@ -1284,8 +1200,13 @@
       el.querySelectorAll(".p-edit").forEach(b => b.addEventListener("click", () => openEditProductModal(b.dataset.id)));
       el.querySelectorAll(".p-del").forEach(b => b.addEventListener("click", async () => {
         if (!confirm("Permanently delete this listing?")) return;
-        await remove(ref(state.db, `products/${b.dataset.id}`));
-        showToast("Listing deleted.", "info");
+        try {
+          await remove(ref(state.db, `privateContacts/${b.dataset.id}`)).catch(() => {});
+          await remove(ref(state.db, `products/${b.dataset.id}`));
+          showToast("Listing deleted.", "info");
+        } catch (err) {
+          showToast("Delete failed: " + err.message, "error");
+        }
       }));
     }
 
@@ -1424,7 +1345,8 @@
               <div class="item-actions">
                 <button class="btn btn-outline btn-sm u-view" data-id="${escapeHtml(u.id)}" type="button">Profile</button>
                 <button class="btn btn-outline btn-sm u-prem" data-id="${escapeHtml(u.id)}" type="button">${u.premiumSeller ? "Remove Premium" : "Grant Premium"}</button>
-                <button class="btn ${u.blocked ? "btn-primary" : "btn-danger"} btn-sm u-block" data-id="${escapeHtml(u.id)}" type="button">${u.blocked ? "Unblock" : "Block"}</button>
+                <button class="btn ${u.blocked ? "btn-primary" : "btn-warn"} btn-sm u-block" data-id="${escapeHtml(u.id)}" type="button">${u.blocked ? "Unblock" : "Block"}</button>
+                <button class="btn btn-danger btn-sm u-del" data-id="${escapeHtml(u.id)}" type="button"><i class="fa-solid fa-trash"></i> Delete</button>
               </div>
             </div>
           `).join("")}
@@ -1457,6 +1379,7 @@
         showToast(u.premiumSeller ? "Premium badge removed." : "Premium Seller badge granted!", "success");
       }));
       el.querySelectorAll(".u-block").forEach(b => b.addEventListener("click", () => toggleBlockUser(b.dataset.id)));
+      el.querySelectorAll(".u-del").forEach(b => b.addEventListener("click", () => deleteUserRecord(b.dataset.id)));
     }
 
     async function toggleBlockUser(uid) {
@@ -1467,6 +1390,29 @@
       if (nextBlocked) await set(ref(state.db, `blockedUsers/${uid}`), { blockedAt: Date.now() });
       else await remove(ref(state.db, `blockedUsers/${uid}`));
       showToast(nextBlocked ? "User blocked." : "User unblocked.", nextBlocked ? "warning" : "success");
+    }
+
+    async function deleteUserRecord(uid) {
+      const u = state.users.find(x => x.id === uid);
+      if (!u) return;
+      if (state.adminUser && state.adminUser.uid === uid) {
+        showToast("You cannot delete your currently signed-in admin account.", "warning");
+        return;
+      }
+      if (!confirm(`Permanently delete user "${u.name || u.email || uid}" and their profile data?`)) return;
+      try {
+        await remove(ref(state.db, `users/${uid}`));
+        await Promise.allSettled([
+          remove(ref(state.db, `blockedUsers/${uid}`)),
+          remove(ref(state.db, `wishlists/${uid}`)),
+          remove(ref(state.db, `notifications/${uid}`)),
+          remove(ref(state.db, `userBlocks/${uid}`)),
+          remove(ref(state.db, `userChats/${uid}`))
+        ]);
+        showToast("User deleted.", "info");
+      } catch (err) {
+        showToast("Failed to delete user: " + err.message, "error");
+      }
     }
 
     /* =========================================================
@@ -1791,6 +1737,12 @@
         showToast("Settings saved!", "success");
       });
     }
+
+    window.addEventListener("online", () => {
+      if (state.firebaseConnected) setAdminConnectionStatus("connected", "");
+      else initFirebase();
+    });
+    window.addEventListener("offline", () => setAdminConnectionStatus("warn", "Offline"));
 
     /* BOOT */
     applyTheme();

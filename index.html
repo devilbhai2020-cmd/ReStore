@@ -1120,17 +1120,64 @@
       animation: none;
     }
 
-    /* Full-Screen Login / Register Page (no overlay, blur, animation, transform, or opacity) */
+    /* Auth Check Splash Screen */
+    .app-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 100020;
+      background: linear-gradient(155deg, #20B982 0%, #15845D 100%);
+      color: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 24px;
+      text-align: center;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+    .app-splash.hidden-splash {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .app-splash-logo {
+      width: 78px;
+      height: 78px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.2);
+      border: 2px solid rgba(255, 255, 255, 0.38);
+      display: grid;
+      place-items: center;
+      font-size: 36px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+    }
+    .app-splash-title {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+    .app-splash-sub {
+      font-size: 13.5px;
+      opacity: 0.9;
+    }
+
+    /* Full-Screen Green Theme Login / Sign Up Page */
+    @keyframes authSlideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
     .auth-page {
       display: none;
       width: 100%;
       min-height: 100vh;
-      background: #FFFFFF;
-      color: #111827;
-      padding: 20px 18px 36px;
+      background: linear-gradient(180deg, #E8F8F2 0%, #F4F7F9 44%, #F4F7F9 100%);
+      color: #20252B;
+      padding: 16px 16px 40px;
     }
     .auth-page.active {
       display: block;
+      animation: authSlideIn 0.22s ease;
     }
     .auth-page-wrap {
       width: 100%;
@@ -1140,10 +1187,9 @@
     .auth-page-top {
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 12px;
-      margin-bottom: 24px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid #E5E7EB;
+      margin-bottom: 16px;
     }
     .auth-back-btn {
       display: inline-flex;
@@ -1151,81 +1197,459 @@
       gap: 6px;
       min-height: 44px;
       padding: 0 14px;
-      border-radius: 10px;
-      background: #F3F4F6;
-      color: #111827;
-      border: 1px solid #D1D5DB;
+      border-radius: 12px;
+      background: #FFFFFF;
+      color: #20252B;
+      border: 1px solid #DDE3EA;
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    .auth-hero-brand {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+    .auth-hero-logo {
+      width: 62px;
+      height: 62px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #20B982, #15845D);
+      color: #FFFFFF;
+      display: inline-grid;
+      place-items: center;
+      font-size: 28px;
+      margin-bottom: 10px;
+      box-shadow: 0 8px 22px rgba(32, 185, 130, 0.32);
     }
     .auth-page-title {
-      font-size: 20px;
+      font-size: 23px;
       font-weight: 800;
-      color: #111827;
+      color: #20252B;
+      margin-bottom: 4px;
+    }
+    .auth-page-subtitle {
+      font-size: 13.5px;
+      color: #6B7280;
+    }
+    .auth-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 22px;
+      padding: 20px 18px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+    .auth-social-btn {
+      width: 100%;
+      min-height: 48px;
+      border-radius: 14px;
+      border: 1.5px solid #DDE3EA;
+      background: #FFFFFF;
+      color: #20252B;
+      font-size: 14.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      margin-bottom: 10px;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .auth-social-btn:active { transform: scale(0.985); }
+    .auth-social-btn.phone-toggle {
+      background: #E8F8F2;
+      border-color: #BDEBD9;
+      color: #15845D;
+    }
+    .auth-social-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .auth-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #94A3B8;
+      font-size: 12px;
+      font-weight: 600;
+      margin: 14px 0;
+    }
+    .auth-divider::before,
+    .auth-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: #E2E8F0;
+    }
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #F1F5F9;
+      border-radius: 14px;
+      padding: 4px;
+      margin-bottom: 14px;
+    }
+    .auth-tab-btn {
+      min-height: 42px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #64748B;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+    .auth-tab-btn.active {
+      background: #20B982;
+      color: #FFFFFF;
+      box-shadow: 0 3px 10px rgba(32, 185, 130, 0.25);
     }
     .auth-page-label {
       display: block;
-      font-size: 13px;
-      font-weight: 600;
-      color: #111827;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #334155;
       margin-bottom: 6px;
     }
     .auth-page-input {
       width: 100%;
       min-height: 48px;
       padding: 10px 14px;
-      border-radius: 10px;
-      border: 1.5px solid #D1D5DB;
-      background: #FFFFFF;
+      border-radius: 12px;
+      border: 1.5px solid #DDE3EA;
+      background: #F8FAFC;
       color: #111827;
       font-size: 15px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       outline: none;
+      transition: border-color 0.15s ease, background 0.15s ease;
     }
     .auth-page-input:focus {
       border-color: #20B982;
+      background: #FFFFFF;
+    }
+    .auth-pass-wrap {
+      position: relative;
+      margin-bottom: 10px;
+    }
+    .auth-pass-wrap .auth-page-input {
+      padding-right: 48px;
+      margin-bottom: 0;
+    }
+    .auth-eye-btn {
+      position: absolute;
+      right: 2px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 44px;
+      height: 44px;
+      display: grid;
+      place-items: center;
+      color: #64748B;
+      border-radius: 10px;
+    }
+    .auth-forgot-row {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 12px;
+    }
+    .auth-forgot-btn {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #15845D;
+      min-height: 36px;
+      padding: 0 4px;
     }
     .auth-page-error {
       display: none;
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
       color: #DC2626;
-      font-size: 13.5px;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
       font-weight: 600;
       line-height: 1.45;
-      margin: 2px 0 14px;
+      margin: 4px 0 12px;
       word-break: break-word;
     }
-    .auth-page-error.visible {
-      display: block;
+    .auth-page-error.visible { display: block; }
+    .auth-page-success {
+      display: none;
+      background: #ECFDF5;
+      border: 1px solid #A7F3D0;
+      color: #065F46;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.45;
+      margin: 4px 0 12px;
     }
-    .auth-page-actions {
-      display: flex;
-      gap: 10px;
-      margin-top: 6px;
-    }
+    .auth-page-success.visible { display: block; }
     .auth-page-btn {
-      flex: 1;
+      width: 100%;
       min-height: 48px;
       padding: 0 16px;
-      border-radius: 10px;
+      border-radius: 14px;
       font-size: 15px;
       font-weight: 700;
       cursor: pointer;
       border: none;
-    }
-    .auth-page-btn-login {
-      background: #20B982;
+      background: linear-gradient(135deg, #20B982, #15845D);
       color: #FFFFFF;
-    }
-    .auth-page-btn-register {
-      background: #111827;
-      color: #FFFFFF;
+      box-shadow: 0 6px 16px rgba(32, 185, 130, 0.28);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
     }
     .auth-page-btn:disabled {
       background: #9CA3AF;
-      color: #FFFFFF;
+      box-shadow: none;
       cursor: not-allowed;
     }
+    .phone-auth-panel {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+      animation: authSlideIn 0.2s ease;
+    }
+    .phone-prefix-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .phone-prefix-badge {
+      min-height: 48px;
+      padding: 0 12px;
+      border-radius: 12px;
+      background: #E8F8F2;
+      color: #15845D;
+      border: 1.5px solid #BDEBD9;
+      font-weight: 800;
+      font-size: 14.5px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .otp-boxes {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 7px;
+      margin: 8px 0 12px;
+    }
+    .otp-box {
+      width: 100%;
+      height: 48px;
+      border-radius: 12px;
+      border: 1.5px solid #CBD5E1;
+      background: #FFFFFF;
+      text-align: center;
+      font-size: 18px;
+      font-weight: 800;
+      color: #111827;
+      outline: none;
+    }
+    .otp-box:focus {
+      border-color: #20B982;
+      box-shadow: 0 0 0 3px rgba(32, 185, 130, 0.16);
+    }
+
+    /* Sell Image Uploader & Contact Toggle */
+    .upload-action-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .upload-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    @media (min-width: 560px) {
+      .upload-grid { grid-template-columns: repeat(5, 1fr); }
+    }
+    .upload-tile {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      aspect-ratio: 1;
+    }
+    .upload-tile img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .upload-remove-btn {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(15, 20, 26, 0.78);
+      color: #FFFFFF;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+    }
+    .upload-progress-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(15, 20, 26, 0.75);
+      color: #FFFFFF;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 4px 6px;
+    }
+    .upload-progress-fill {
+      height: 3px;
+      background: #20B982;
+      border-radius: 2px;
+      margin-top: 3px;
+      transition: width 0.15s ease;
+    }
+    .contact-pref-pills {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .contact-pref-btn {
+      min-height: 44px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .contact-pref-btn.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+    }
+    .private-contact-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    /* Full-Screen Product Detail Page (solid surface above everything, zero dark blur lock) */
+    .product-detail-page {
+      display: none;
+      width: 100%;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: calc(84px + var(--safe-bottom));
+    }
+    .product-detail-page.open {
+      display: flex;
+      flex-direction: column;
+    }
+    .detail-page-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: var(--shadow-sm);
+    }
+    .detail-back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 13.5px;
+    }
+    .detail-page-title {
+      flex: 1;
+      font-size: 16px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: center;
+    }
+    .detail-page-content {
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 14px;
+      flex: 1;
+    }
+    .detail-page-error {
+      display: none;
+      background: rgba(231, 76, 60, 0.12);
+      border: 1px solid var(--error);
+      color: var(--error);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      font-size: 13.5px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    .detail-page-error.visible {
+      display: block;
+    }
+    .detail-page-footer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px calc(10px + var(--safe-bottom));
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+    }
+    .detail-page-footer-inner {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      gap: 10px;
+    }
+
     @media (min-width: 640px) {
       .modal-sheet { border-radius: 22px; }
     }
@@ -1401,6 +1825,12 @@
   </style>
 </head>
 <body>
+  <div class="app-splash" id="appSplash" aria-label="Loading ReStore">
+    <div class="app-splash-logo"><i class="fa-solid fa-bag-shopping"></i></div>
+    <div class="app-splash-title">ReStore</div>
+    <div class="app-splash-sub">Checking your session...</div>
+    <i class="fa-solid fa-spinner fa-spin" style="font-size:20px;opacity:0.9;"></i>
+  </div>
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
   <div id="runtimeErrorBox" role="alert" style="display:none;position:fixed;left:10px;right:10px;bottom:80px;z-index:100030;background:#B91C1C;color:#FFFFFF;border:2px solid #FCA5A5;border-radius:12px;padding:12px 14px;font-family:monospace;font-size:12px;line-height:1.4;box-shadow:0 10px 28px rgba(0,0,0,0.45);max-height:40vh;overflow-y:auto;">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
@@ -1642,33 +2072,67 @@
             <div class="field-error" id="err-sellDescription"></div>
           </div>
 
-          <div class="form-row stack-sm">
-            <div class="form-group">
-              <label class="form-label" for="sellLocation"><span data-i18n="location">Location / City</span> *</label>
-              <select class="form-control" id="sellLocation" required></select>
-              <div class="field-error" id="err-sellLocation"></div>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="sellPhone"><span data-i18n="contactNumber">Contact Number</span> *</label>
-              <input class="form-control" id="sellPhone" type="tel" maxlength="16" placeholder="+91 9876543210" required />
-              <div class="field-error" id="err-sellPhone"></div>
-            </div>
+          <div class="form-group">
+            <label class="form-label" for="sellLocation"><span data-i18n="location">Location / City</span> *</label>
+            <select class="form-control" id="sellLocation" required></select>
+            <div class="field-error" id="err-sellLocation"></div>
           </div>
 
           <div class="form-group">
             <button class="btn btn-outline btn-sm" id="sellAttachGpsBtn" type="button">
-              <i class="fa-solid fa-location-crosshairs"></i> <span id="sellGpsStatus" data-i18n="attachGps">Attach GPS Coordinates (Optional)</span>
+              <i class="fa-solid fa-location-crosshairs"></i> <span id="sellGpsStatus" data-i18n="attachGps">Attach GPS Coordinates (High Accuracy)</span>
             </button>
+            <div id="sellGpsHint" style="font-size:12px;color:var(--text-secondary);margin-top:6px;line-height:1.45;"></div>
           </div>
 
           <div class="form-group">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-              <label class="form-label" style="margin:0;"><span data-i18n="imageUrls">Product Image URLs (HTTPS Only)</span> *</label>
-              <button class="btn btn-outline btn-sm" id="addImageUrlBtn" type="button"><i class="fa-solid fa-plus"></i> <span data-i18n="addImage">Add URL</span></button>
+            <label class="form-label">Contact Preference *</label>
+            <input type="hidden" id="sellAllowCalls" value="true" />
+            <div class="contact-pref-pills" id="contactPrefGroup">
+              <button class="contact-pref-btn active" data-pref="calls" type="button">
+                <i class="fa-solid fa-phone" style="color:var(--primary)"></i> Allow Calls &amp; Chat
+              </button>
+              <button class="contact-pref-btn" data-pref="chat_only" type="button">
+                <i class="fa-solid fa-comments" style="color:var(--primary)"></i> Chat Only
+              </button>
             </div>
-            <div id="imageUrlInputs"></div>
+            <div id="sellPhoneWrap">
+              <label class="form-label" for="sellPhone"><span data-i18n="contactNumber">Contact Number (India +91, kept private)</span> *</label>
+              <input class="form-control" id="sellPhone" type="tel" maxlength="16" placeholder="+91 9876543210" />
+              <div class="field-error" id="err-sellPhone"></div>
+              <small style="color:var(--text-secondary);font-size:11.5px;">Hidden from guests. Only logged-in buyers who tap "Show Contact" can see it.</small>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+              <label class="form-label" style="margin:0;"><span data-i18n="imageUrls">Product Photos (Up to 5)</span> *</label>
+              <span id="sellImageCountLabel" style="font-size:12px;font-weight:600;color:var(--text-secondary);">0 / 5</span>
+            </div>
+            <div class="upload-action-row">
+              <button class="btn btn-primary btn-sm" id="pickGalleryBtn" type="button">
+                <i class="fa-solid fa-images"></i> Choose from Gallery
+              </button>
+              <button class="btn btn-outline btn-sm" id="pickCameraBtn" type="button">
+                <i class="fa-solid fa-camera"></i> Take Photo
+              </button>
+              <button class="btn btn-outline btn-sm" id="toggleUrlFallbackBtn" type="button">
+                <i class="fa-solid fa-link"></i> Paste image URL
+              </button>
+            </div>
+            <input type="file" id="sellGalleryInput" accept="image/*" multiple class="hidden" />
+            <input type="file" id="sellCameraInput" accept="image/*" capture="environment" class="hidden" />
+
+            <div class="upload-grid" id="sellImagePreviewGrid"></div>
+
+            <div id="urlFallbackBox" class="hidden" style="display:flex;gap:8px;align-items:center;margin-top:8px;">
+              <input class="form-control" id="fallbackImageUrlInput" type="url" placeholder="https://example.com/photo.jpg" />
+              <button class="btn btn-outline btn-sm" id="addFallbackUrlBtn" type="button" style="flex-shrink:0;">Add</button>
+            </div>
+
+            <div id="uploadStatusError" class="field-error"></div>
             <div class="field-error" id="err-sellImages"></div>
-            <small style="color:var(--text-secondary);font-size:11.5px;" data-i18n="httpsOnlyHint">Use direct HTTPS image links (e.g. https://example.com/photo.jpg). Firebase Storage is disabled.</small>
+            <small style="color:var(--text-secondary);font-size:11.5px;" data-i18n="httpsOnlyHint">Images are compressed automatically (max 1200px) and uploaded securely to Cloudinary.</small>
           </div>
 
           <button class="btn btn-primary btn-block" id="submitAdBtn" type="submit">
@@ -1724,22 +2188,119 @@
     </nav>
   </div>
 
-  <!-- Full-Screen Login / Register Page -->
-  <section class="auth-page" id="authPage" aria-label="Login or Register" aria-hidden="true">
+  <!-- Full-Screen Login / Sign Up Page (Green ReStore Theme) -->
+  <section class="auth-page" id="authPage" aria-label="Login or Sign Up" aria-hidden="true">
     <div class="auth-page-wrap">
       <div class="auth-page-top">
-        <button class="auth-back-btn" id="authBackBtn" type="button">← Back</button>
-        <h1 class="auth-page-title">Login / Register</h1>
+        <button class="auth-back-btn" id="authBackBtn" type="button"><i class="fa-solid fa-arrow-left"></i> Back</button>
+        <span style="font-size:12.5px;font-weight:700;color:#15845D;">ReStore Account</span>
       </div>
-      <label class="auth-page-label" for="authPageEmail">Email</label>
-      <input class="auth-page-input" id="authPageEmail" type="email" autocomplete="email" placeholder="you@example.com" />
-      <label class="auth-page-label" for="authPagePassword">Password</label>
-      <input class="auth-page-input" id="authPagePassword" type="password" autocomplete="current-password" placeholder="Minimum 6 characters" />
-      <div class="auth-page-error" id="authPageError" role="alert" aria-live="assertive"></div>
-      <div class="auth-page-actions">
-        <button class="auth-page-btn auth-page-btn-login" id="authPageLoginBtn" type="button">Login</button>
-        <button class="auth-page-btn auth-page-btn-register" id="authPageRegisterBtn" type="button">Register</button>
+
+      <div class="auth-hero-brand">
+        <div class="auth-hero-logo"><i class="fa-solid fa-bag-shopping"></i></div>
+        <h1 class="auth-page-title">Welcome to ReStore</h1>
+        <p class="auth-page-subtitle">Sign in to sell items, save favorites &amp; chat with sellers</p>
       </div>
+
+      <div class="auth-card">
+        <button class="auth-social-btn" id="googleSignInBtn" type="button">
+          <i class="fa-brands fa-google" style="color:#EA4335;font-size:17px;"></i>
+          <span id="googleSignInText">Continue with Google</span>
+        </button>
+
+        <button class="auth-social-btn phone-toggle" id="phoneAuthToggleBtn" type="button">
+          <i class="fa-solid fa-mobile-screen-button"></i>
+          <span>Continue with Phone Number (+91)</span>
+        </button>
+
+        <div class="phone-auth-panel hidden" id="phoneAuthPanel">
+          <div id="phoneStepNumber">
+            <label class="auth-page-label" for="authPhoneInput">Mobile Number (India)</label>
+            <div class="phone-prefix-row">
+              <div class="phone-prefix-badge">+91</div>
+              <input class="auth-page-input" id="authPhoneInput" type="tel" maxlength="10" inputmode="numeric" placeholder="9876543210" style="margin-bottom:0;" />
+            </div>
+            <button class="auth-page-btn" id="sendOtpBtn" type="button">
+              <i class="fa-solid fa-paper-plane"></i> <span id="sendOtpText">Send OTP</span>
+            </button>
+          </div>
+
+          <div id="phoneStepOtp" class="hidden">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+              <label class="auth-page-label" style="margin:0;">Enter 6-Digit OTP</label>
+              <button type="button" id="changePhoneBtn" style="font-size:12px;font-weight:700;color:#15845D;">Change Number</button>
+            </div>
+            <div style="font-size:12px;color:#64748B;margin-bottom:6px;" id="otpSentToLabel">Sent to +91</div>
+            <div class="otp-boxes" id="otpBoxes">
+              <input class="otp-box" type="text" maxlength="1" inputmode="numeric" aria-label="OTP Digit 1" />
+              <input class="otp-box" type="text" maxlength="1" inputmode="numeric" aria-label="OTP Digit 2" />
+              <input class="otp-box" type="text" maxlength="1" inputmode="numeric" aria-label="OTP Digit 3" />
+              <input class="otp-box" type="text" maxlength="1" inputmode="numeric" aria-label="OTP Digit 4" />
+              <input class="otp-box" type="text" maxlength="1" inputmode="numeric" aria-label="OTP Digit 5" />
+              <input class="otp-box" type="text" maxlength="1" inputmode="numeric" aria-label="OTP Digit 6" />
+            </div>
+            <button class="auth-page-btn" id="verifyOtpBtn" type="button">
+              <i class="fa-solid fa-shield-check"></i> <span id="verifyOtpText">Verify OTP &amp; Continue</span>
+            </button>
+            <div style="display:flex;justify-content:center;margin-top:8px;">
+              <button type="button" id="resendOtpBtn" class="auth-forgot-btn" disabled>Resend OTP in 30s</button>
+            </div>
+          </div>
+          <div id="recaptcha-container"></div>
+        </div>
+
+        <div class="auth-divider">or continue with email</div>
+
+        <div class="auth-tabs" role="tablist">
+          <button class="auth-tab-btn active" id="authTabLogin" type="button" role="tab" aria-selected="true">Login</button>
+          <button class="auth-tab-btn" id="authTabSignup" type="button" role="tab" aria-selected="false">Sign Up</button>
+        </div>
+
+        <div id="authNameGroup" class="hidden">
+          <label class="auth-page-label" for="authPageName">Full Name</label>
+          <input class="auth-page-input" id="authPageName" type="text" autocomplete="name" placeholder="e.g., Rahul Sharma" />
+        </div>
+
+        <label class="auth-page-label" for="authPageEmail">Email Address</label>
+        <input class="auth-page-input" id="authPageEmail" type="email" autocomplete="email" placeholder="you@example.com" />
+
+        <label class="auth-page-label" for="authPagePassword">Password</label>
+        <div class="auth-pass-wrap">
+          <input class="auth-page-input" id="authPagePassword" type="password" autocomplete="current-password" placeholder="Minimum 6 characters" />
+          <button class="auth-eye-btn" id="toggleAuthPasswordBtn" type="button" aria-label="Show password">
+            <i class="fa-regular fa-eye" id="authEyeIcon"></i>
+          </button>
+        </div>
+
+        <div class="auth-forgot-row" id="authForgotRow">
+          <button class="auth-forgot-btn" id="forgotPasswordBtn" type="button">Forgot Password?</button>
+        </div>
+
+        <div class="auth-page-error" id="authPageError" role="alert" aria-live="assertive"></div>
+        <div class="auth-page-success" id="authPageSuccess" role="status" aria-live="polite"></div>
+
+        <button class="auth-page-btn" id="authSubmitBtn" type="button">Login</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Full-Screen Product Detail Page -->
+  <section class="product-detail-page" id="productDetailPage" aria-label="Product Details" aria-hidden="true">
+    <header class="detail-page-header">
+      <button class="detail-back-btn" id="detailBackBtn" type="button" aria-label="Back">
+        <i class="fa-solid fa-arrow-left"></i> Back
+      </button>
+      <div class="detail-page-title">Product Details</div>
+      <button class="modal-close" id="detailCloseBtn" type="button" aria-label="Close">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </header>
+    <div class="detail-page-content">
+      <div class="detail-page-error" id="detailPageError" role="alert"></div>
+      <div id="detailPageBody"></div>
+    </div>
+    <div class="detail-page-footer hidden" id="detailPageFooter">
+      <div class="detail-page-footer-inner" id="detailPageFooterInner"></div>
     </div>
   </section>
 
@@ -1771,8 +2332,9 @@
       const getAuth = (app) => app.auth();
       const createUserWithEmailAndPassword = (auth, email, pass) => auth.createUserWithEmailAndPassword(email, pass);
       const signInWithEmailAndPassword = (auth, email, pass) => auth.signInWithEmailAndPassword(email, pass);
+      const sendPasswordResetEmail = (auth, email) => auth.sendPasswordResetEmail(email);
       const signOut = (auth) => auth.signOut();
-      const onAuthStateChanged = (auth, cb) => auth.onAuthStateChanged(cb);
+      const onAuthStateChanged = (auth, cb, errCb) => auth.onAuthStateChanged(cb, errCb);
       const updateProfile = (user, profile) => user.updateProfile(profile);
       const getDatabase = (app) => app.database();
       const ref = (db, path) => (path ? db.ref(path) : db.ref());
@@ -1796,7 +2358,11 @@
     /* =========================================================
        1. CONFIGURATION & DEFAULT CONSTANTS
        ========================================================= */
-    const DEFAULT_FIREBASE_CONFIG = {
+    const CLOUDINARY_CLOUD_NAME = "gjcq6oxa";
+    const CLOUDINARY_UPLOAD_PRESET = "restore_unsigned";
+    const MAX_PRODUCT_IMAGES = 5;
+
+    const FIREBASE_CONFIG = Object.freeze({
       apiKey: "AIzaSyDmtl3rH-GcMPDy35u_7HCB6q5gp2bkTUs",
       authDomain: "restore-7092.firebaseapp.com",
       databaseURL: "https://restore-7092-default-rtdb.asia-southeast1.firebasedatabase.app",
@@ -1804,15 +2370,17 @@
       storageBucket: "restore-7092.firebasestorage.app",
       messagingSenderId: "663356530655",
       appId: "1:663356530655:web:91fa28221aaa7d2ad6ee6a"
-    };
+    });
+
+    const LOADING_TIMEOUT_MS = 10000;
 
     const STORAGE_KEYS = {
-      FIREBASE_CFG: "rebuy_firebase_config",
       THEME: "rebuy_theme",
       LANG: "rebuy_lang",
       CITY: "rebuy_selected_city",
       RECENT_SEARCHES: "rebuy_recent_searches",
-      RECENT_VIEWED: "rebuy_recent_viewed"
+      RECENT_VIEWED: "rebuy_recent_viewed",
+      PRODUCTS_CACHE: "rebuy_cached_products"
     };
 
     const INITIAL_CITIES = [
@@ -1890,10 +2458,10 @@
         description: "Description",
         location: "Location / City",
         contactNumber: "Contact Number",
-        attachGps: "Attach GPS Coordinates (Optional)",
-        imageUrls: "Product Image URLs (HTTPS Only)",
+        attachGps: "Attach GPS Coordinates (High Accuracy)",
+        imageUrls: "Product Photos (Up to 5)",
         addImage: "Add URL",
-        httpsOnlyHint: "Use direct HTTPS image links (e.g. https://example.com/photo.jpg). Firebase Storage is disabled.",
+        httpsOnlyHint: "Images are compressed automatically (max 1200px) and uploaded securely to Cloudinary.",
         publishAd: "Publish Advertisement",
         saveChanges: "Save Changes",
         notifications: "Notifications",
@@ -1941,10 +2509,10 @@
         description: "विवरण",
         location: "शहर / स्थान",
         contactNumber: "संपर्क नंबर",
-        attachGps: "GPS लोकेशन जोड़ें (वैकल्पिक)",
-        imageUrls: "उत्पाद छवि URL (केवल HTTPS)",
+        attachGps: "GPS लोकेशन जोड़ें (High Accuracy)",
+        imageUrls: "उत्पाद फोटो (अधिकतम 5)",
         addImage: "URL जोड़ें",
-        httpsOnlyHint: "केवल सीधे HTTPS इमेज लिंक का उपयोग करें। Firebase Storage बंद है।",
+        httpsOnlyHint: "फोटो अपने आप कंप्रेस होकर Cloudinary पर सुरक्षित अपलोड होते हैं।",
         publishAd: "विज्ञापन प्रकाशित करें",
         saveChanges: "बदलाव सहेजें",
         notifications: "सूचनाएं",
@@ -1965,6 +2533,8 @@
     const state = {
       firebaseReady: false,
       firebaseConnected: false,
+      authResolved: false,
+      splashTimeoutId: null,
       app: null,
       auth: null,
       db: null,
@@ -2001,6 +2571,10 @@
       transactions: [],
       blockedMap: {},
       loadingProducts: true,
+      connectionTimedOut: false,
+      connectionError: "",
+      loadingTimeoutId: null,
+      lastScrollY: 0,
       filters: {
         query: "",
         category: "",
@@ -2016,8 +2590,11 @@
         onlyLast24h: false
       },
       sellCoords: null,
+      sellImages: [],
       lastSubmitAt: 0,
+      firebaseInitialized: false,
       authUnsub: null,
+      connUnsub: null,
       publicListeners: [],
       userListeners: [],
       chatItemListeners: {},
@@ -2051,6 +2628,140 @@
 
     function safeImgUrl(url) {
       return isValidHttpsUrl(url) ? url.trim() : FALLBACK_SVG;
+    }
+
+    function validateIndianPhone(raw) {
+      const cleaned = String(raw || "").replace(/[\s\-().]/g, "");
+      const m = cleaned.match(/^(?:\+?91|0)?([6-9]\d{9})$/);
+      if (!m) {
+        return { valid: false, digits10: "", normalized: "", masked: "" };
+      }
+      const d = m[1];
+      return {
+        valid: true,
+        digits10: d,
+        normalized: "+91" + d,
+        masked: "+91 " + d.slice(0, 2) + "XXXXXX" + d.slice(-2)
+      };
+    }
+
+    function ensureCityOption(selectEl, cityName) {
+      if (!selectEl || !cityName) return;
+      const clean = String(cityName).trim();
+      if (!clean || clean === "All Cities") return;
+      const existing = [...selectEl.options].find(opt => opt.value.toLowerCase() === clean.toLowerCase());
+      if (existing) {
+        selectEl.value = existing.value;
+        return;
+      }
+      const opt = document.createElement("option");
+      opt.value = clean;
+      opt.textContent = clean;
+      selectEl.appendChild(opt);
+      selectEl.value = clean;
+    }
+
+    async function reverseGeocodeCity(lat, lng) {
+      try {
+        const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&accept-language=en`;
+        const res = await fetch(url, { headers: { Accept: "application/json" } });
+        if (!res.ok) return "";
+        const data = await res.json();
+        const addr = data && data.address ? data.address : {};
+        return String(addr.city || addr.town || addr.village || addr.municipality || addr.state_district || addr.county || addr.state || "").trim();
+      } catch {
+        return "";
+      }
+    }
+
+    function compressImageFile(file, maxDim = 1200, quality = 0.7) {
+      return new Promise((resolve) => {
+        if (!file || typeof Image === "undefined") {
+          resolve(file);
+          return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => resolve(file);
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onerror = () => resolve(file);
+          img.onload = () => {
+            try {
+              let w = img.naturalWidth || img.width;
+              let h = img.naturalHeight || img.height;
+              if (!w || !h) {
+                resolve(file);
+                return;
+              }
+              if (w > maxDim || h > maxDim) {
+                if (w >= h) {
+                  h = Math.round((h * maxDim) / w);
+                  w = maxDim;
+                } else {
+                  w = Math.round((w * maxDim) / h);
+                  h = maxDim;
+                }
+              }
+              const canvas = document.createElement("canvas");
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext("2d");
+              if (!ctx) {
+                resolve(file);
+                return;
+              }
+              ctx.drawImage(img, 0, 0, w, h);
+              if (typeof canvas.toBlob === "function") {
+                canvas.toBlob((blob) => resolve(blob || file), "image/jpeg", quality);
+              } else {
+                resolve(file);
+              }
+            } catch {
+              resolve(file);
+            }
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function uploadToCloudinary(blob, filename, onProgress) {
+      return new Promise((resolve, reject) => {
+        if (!CLOUDINARY_CLOUD_NAME || CLOUDINARY_CLOUD_NAME.indexOf("YOUR_") === 0 || !CLOUDINARY_UPLOAD_PRESET || CLOUDINARY_UPLOAD_PRESET.indexOf("YOUR_") === 0) {
+          reject(new Error("Cloudinary is not configured. Update CLOUDINARY_CLOUD_NAME and CLOUDINARY_UPLOAD_PRESET in index.html, or use 'Paste image URL'."));
+          return;
+        }
+        const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(CLOUDINARY_CLOUD_NAME)}/image/upload`;
+        const formData = new FormData();
+        formData.append("file", blob, filename || `restore_${Date.now()}.jpg`);
+        formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", endpoint, true);
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable && typeof onProgress === "function") {
+            const pct = Math.min(99, Math.max(5, Math.round((e.loaded / e.total) * 100)));
+            onProgress(pct);
+          }
+        };
+        xhr.onload = () => {
+          try {
+            const data = JSON.parse(xhr.responseText || "{}");
+            if (xhr.status >= 200 && xhr.status < 300 && isValidHttpsUrl(data.secure_url)) {
+              if (typeof onProgress === "function") onProgress(100);
+              resolve(data.secure_url);
+            } else {
+              const msg = (data && data.error && data.error.message) ? data.error.message : `Upload failed (${xhr.status})`;
+              reject(new Error(msg));
+            }
+          } catch {
+            reject(new Error(`Upload failed (${xhr.status})`));
+          }
+        };
+        xhr.onerror = () => reject(new Error("Network error while uploading image to Cloudinary."));
+        xhr.send(formData);
+      });
     }
 
     function formatPrice(num) {
@@ -2101,67 +2812,22 @@
       }, 3200);
     }
 
-    function getSavedFirebaseConfig() {
+    function loadCachedProducts() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEYS.FIREBASE_CFG);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && isConfigValid(parsed)) return parsed;
-        }
-      } catch {}
-      return DEFAULT_FIREBASE_CONFIG;
-    }
-
-    function isValidDatabaseUrl(url) {
-      if (typeof url !== "string") return false;
-      const trimmed = url.trim().replace(/\/+$/, "");
-      if (!trimmed || trimmed.includes("YOUR_")) return false;
-      try {
-        const parsed = new URL(trimmed);
-        return parsed.protocol === "https:" &&
-          (parsed.hostname.endsWith(".firebaseio.com") || parsed.hostname.endsWith(".firebasedatabase.app"));
+        const raw = localStorage.getItem(STORAGE_KEYS.PRODUCTS_CACHE);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.filter(p => p && p.id);
       } catch {
-        return false;
+        return [];
       }
     }
 
-    function isConfigValid(cfg) {
-      if (!cfg || typeof cfg !== "object") return false;
-      const hasApiKey = typeof cfg.apiKey === "string" && cfg.apiKey.trim().length >= 10 && !cfg.apiKey.includes("YOUR_");
-      const hasAuthDomain = typeof cfg.authDomain === "string" && cfg.authDomain.includes(".") && !cfg.authDomain.includes("YOUR_");
-      const hasDbUrl = isValidDatabaseUrl(cfg.databaseURL);
-      const hasProjectId = typeof cfg.projectId === "string" && cfg.projectId.trim().length >= 3 && !cfg.projectId.includes("YOUR_");
-      const hasAppId = typeof cfg.appId === "string" && cfg.appId.includes(":") && !cfg.appId.includes("YOUR_");
-      return hasApiKey && hasAuthDomain && hasDbUrl && hasProjectId && hasAppId;
-    }
-
-    function parseFirebaseConfigInput(raw) {
-      if (typeof raw !== "string") return null;
-      let text = raw.trim();
-      if (!text) return null;
-      // Strip optional variable declaration like "const firebaseConfig = {...};"
-      const firstBrace = text.indexOf("{");
-      const lastBrace = text.lastIndexOf("}");
-      if (firstBrace === -1 || lastBrace <= firstBrace) return null;
-      text = text.slice(firstBrace, lastBrace + 1);
-      // Try strict JSON first
+    function saveCachedProducts(arr) {
       try {
-        const parsed = JSON.parse(text);
-        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+        localStorage.setItem(STORAGE_KEYS.PRODUCTS_CACHE, JSON.stringify((arr || []).slice(0, 100)));
       } catch {}
-      // Safe JS-object-literal normalization to JSON (no eval / Function)
-      try {
-        const normalized = text
-          .replace(/(^|[\r\n])\s*\/\/[^\n\r]*/g, "$1")
-          .replace(/\/\*[\s\S]*?\*\//g, "")
-          .replace(/([\{,]\s*)([a-zA-Z_][a-zA-Z0-9_]*)\s*:/g, '$1"$2":')
-          .replace(/'([^'\\]*(?:\\.[^'\\]*)*)'/g, '"$1"')
-          .replace(/,\s*([}\]])/g, "$1");
-        const parsed = JSON.parse(normalized);
-        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
-      } catch {
-        return null;
-      }
     }
 
     function getCategoryLabel(catObj) {
@@ -2292,17 +2958,59 @@
         try { state.authUnsub(); } catch {}
         state.authUnsub = null;
       }
+      if (state.connUnsub) {
+        try { state.connUnsub(); } catch {}
+        state.connUnsub = null;
+      }
       detachUserListeners();
       detachPublicListeners();
     }
 
-    function subscribeRTDB(dbRef, callback, errCallback, bucket = "public") {
+    function clearLoadingTimeout() {
+      if (state.loadingTimeoutId) {
+        clearTimeout(state.loadingTimeoutId);
+        state.loadingTimeoutId = null;
+      }
+    }
+
+    function startLoadingTimeout() {
+      clearLoadingTimeout();
+      state.connectionTimedOut = false;
+      state.loadingTimeoutId = setTimeout(() => {
+        state.loadingTimeoutId = null;
+        if (state.loadingProducts) {
+          state.loadingProducts = false;
+          state.connectionTimedOut = !state.firebaseConnected;
+          renderStatusBanner();
+          renderHomeFeeds();
+          if (state.activeNav === "search") renderSearchResults();
+        }
+      }, LOADING_TIMEOUT_MS);
+    }
+
+    function handleRtdbListenerError(label, err) {
+      const code = err && err.code ? err.code : "";
+      const msg = err && err.message ? err.message : "Database sync error";
+      console.warn(`RTDB listener error (${label}):`, code || msg);
+      if (label === "products") {
+        clearLoadingTimeout();
+        state.loadingProducts = false;
+        state.connectionError = msg;
+        renderStatusBanner();
+        renderHomeFeeds();
+      }
+    }
+
+    function subscribeRTDB(dbRef, callback, errCallback, bucket = "public", label = "data") {
       const unsub = onValue(
         dbRef,
         (snap) => callback(snap),
         (err) => {
-          if (errCallback) errCallback(err);
-          else console.warn("RTDB read notice:", err.code || err.message);
+          if (typeof errCallback === "function") {
+            errCallback(err);
+          } else {
+            handleRtdbListenerError(label, err);
+          }
         }
       );
       if (bucket === "user") state.userListeners.push(unsub);
@@ -2310,44 +3018,105 @@
       return unsub;
     }
 
-    async function initFirebase() {
-      detachAllListeners();
-      state.firebaseReady = false;
-      state.firebaseConnected = false;
-      const cfg = getSavedFirebaseConfig();
-      renderStatusBanner();
+    function hideSplashScreen() {
+      state.authResolved = true;
+      if (state.splashTimeoutId) {
+        clearTimeout(state.splashTimeoutId);
+        state.splashTimeoutId = null;
+      }
+      const splash = document.getElementById("appSplash");
+      if (splash) {
+        splash.classList.add("hidden-splash");
+        setTimeout(() => {
+          if (splash && splash.classList.contains("hidden-splash")) {
+            splash.style.display = "none";
+          }
+        }, 280);
+      }
+    }
 
-      if (!isConfigValid(cfg)) {
-        state.loadingProducts = false;
-        renderAllViews();
+    async function initFirebase() {
+      if (state.firebaseInitialized && state.app && state.auth && state.db) {
+        refreshMarketplaceData();
         return;
       }
 
+      if (!state.splashTimeoutId) {
+        state.splashTimeoutId = setTimeout(() => hideSplashScreen(), 3500);
+      }
+
+      const cached = loadCachedProducts();
+      if (cached.length > 0 && state.products.length === 0) {
+        state.products = cached;
+        state.productsMap = {};
+        cached.forEach(p => { state.productsMap[p.id] = p; });
+        state.loadingProducts = false;
+        renderHomeFeeds();
+      }
+
       try {
-        for (const existing of getApps()) {
-          await deleteApp(existing);
-        }
-        state.app = initializeApp(cfg);
+        const existingApps = getApps();
+        state.app = existingApps.length > 0 ? existingApps[0] : initializeApp(FIREBASE_CONFIG);
         state.auth = getAuth(state.app);
         state.db = getDatabase(state.app);
         state.firebaseReady = true;
-        renderStatusBanner("connecting", `Connecting to ${cfg.projectId}...`);
+        state.firebaseInitialized = true;
+        state.connectionError = "";
+        state.connectionTimedOut = false;
 
-        // Verify live RTDB connectivity via .info/connected
-        subscribeRTDB(ref(state.db, ".info/connected"), (snap) => {
-          const connected = Boolean(snap.val());
-          state.firebaseConnected = connected;
-          if (connected) renderStatusBanner("connected", `Connected to ${cfg.projectId}`);
-          else if (navigator.onLine) renderStatusBanner("connecting", `Reconnecting to ${cfg.projectId}...`);
-          else renderStatusBanner();
-        }, () => {
-          state.firebaseConnected = false;
-          renderStatusBanner("error", "Unable to verify Realtime Database connection.");
-        }, "public");
+        // Keep user logged in across app restarts (clear only on Logout)
+        try {
+          if (window.firebase?.auth?.Auth?.Persistence?.LOCAL && typeof state.auth.setPersistence === "function") {
+            await state.auth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL);
+          }
+        } catch (persErr) {
+          console.warn("Auth persistence notice:", persErr && persErr.message);
+        }
 
-        // Auth State Listener (stored separately from user/public listeners)
+        // Handle mobile Google signInWithRedirect return if applicable
+        if (typeof state.auth.getRedirectResult === "function") {
+          state.auth.getRedirectResult().then(async (res) => {
+            if (res && res.user) {
+              await syncCurrentUserProfile(res.user);
+              closeAuthPage();
+              showToast("Signed in with Google!", "success");
+            }
+          }).catch((err) => {
+            if (err && err.code && err.code !== "auth/no-auth-event") {
+              setAuthPageError(formatFirebaseAuthError(err));
+            }
+          });
+        }
+
+        renderStatusBanner();
+
+        // Live connectivity monitor (only displays banner if offline, timed out, or error)
+        if (state.connUnsub) {
+          try { state.connUnsub(); } catch {}
+        }
+        state.connUnsub = onValue(
+          ref(state.db, ".info/connected"),
+          (snap) => {
+            const connected = Boolean(snap.val());
+            state.firebaseConnected = connected;
+            if (connected) {
+              state.connectionTimedOut = false;
+              state.connectionError = "";
+            }
+            renderStatusBanner();
+          },
+          (err) => {
+            state.firebaseConnected = false;
+            state.connectionError = err && err.message ? err.message : "Database connection error.";
+            renderStatusBanner();
+          }
+        );
+
+        // Auth State Listener (attached once)
+        if (state.authUnsub) {
+          try { state.authUnsub(); } catch {}
+        }
         state.authUnsub = onAuthStateChanged(state.auth, async (user) => {
-          // Always detach previous user's listeners on logout or account switch
           detachUserListeners();
           state.user = user || null;
           state.userProfile = null;
@@ -2365,22 +3134,40 @@
               attachUserListeners(user.uid);
             }
           }
+          hideSplashScreen();
           updateInboxBadge();
           updateSellAuthState();
           if (state.activeNav === "profile") renderProfileView();
           if (state.activeNav === "notifications") renderNotificationsView();
+        }, (err) => {
+          hideSplashScreen();
+          console.warn("Auth listener error:", err && err.message);
         });
 
         attachPublicListeners();
       } catch (err) {
         console.error(err);
+        hideSplashScreen();
         state.firebaseReady = false;
         state.firebaseConnected = false;
         state.loadingProducts = false;
-        showToast("Firebase configuration error: " + err.message, "error");
-        renderStatusBanner("error", err.message);
+        state.connectionError = err && err.message ? err.message : "Unable to initialize Firebase.";
+        clearLoadingTimeout();
+        renderStatusBanner();
         renderAllViews();
       }
+    }
+
+    function refreshMarketplaceData() {
+      if (!state.firebaseInitialized || !state.db) {
+        initFirebase();
+        return;
+      }
+      state.connectionError = "";
+      state.connectionTimedOut = false;
+      detachPublicListeners();
+      attachPublicListeners();
+      renderStatusBanner();
     }
 
     async function syncCurrentUserProfile(user) {
@@ -2417,7 +3204,11 @@
     }
 
     function attachPublicListeners() {
-      state.loadingProducts = true;
+      detachPublicListeners();
+      if (state.products.length === 0) {
+        state.loadingProducts = true;
+      }
+      startLoadingTimeout();
       renderHomeFeeds();
 
       // App Settings
@@ -2426,7 +3217,7 @@
           state.settings = { ...state.settings, ...snap.val() };
           applyAppSettings();
         }
-      });
+      }, (err) => handleRtdbListenerError("settings/app", err), "public", "settings/app");
 
       // Categories & Subcategories (independent listeners — no duplicate nesting)
       function rebuildCategories() {
@@ -2459,12 +3250,12 @@
       subscribeRTDB(ref(state.db, "categories"), (catSnap) => {
         state.rawCategories = catSnap.val();
         rebuildCategories();
-      }, null, "public");
+      }, (err) => handleRtdbListenerError("categories", err), "public", "categories");
 
       subscribeRTDB(ref(state.db, "subcategories"), (subSnap) => {
         state.rawSubcategories = subSnap.val() || {};
         rebuildCategories();
-      }, null, "public");
+      }, (err) => handleRtdbListenerError("subcategories", err), "public", "subcategories");
 
       // Banners
       subscribeRTDB(ref(state.db, "banners"), (snap) => {
@@ -2473,26 +3264,34 @@
           .map(([id, b]) => ({ id, ...b }))
           .filter(b => b.active !== false && isValidHttpsUrl(b.imageUrl));
         renderBanners();
-      });
+      }, (err) => handleRtdbListenerError("banners", err), "public", "banners");
 
       // Approved & Active Products Feed
       const approvedQ = query(ref(state.db, "products"), orderByChild("createdAt"), limitToLast(150));
       subscribeRTDB(approvedQ, (snap) => {
+        clearLoadingTimeout();
         const raw = snap.val() || {};
         const arr = Object.entries(raw).map(([id, p]) => ({ id, ...p }));
         arr.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
         state.products = arr;
         state.productsMap = {};
         arr.forEach(p => { state.productsMap[p.id] = p; });
+        saveCachedProducts(arr);
         state.loadingProducts = false;
+        state.connectionTimedOut = false;
+        state.connectionError = "";
+        renderStatusBanner();
         renderHomeFeeds();
         if (state.activeNav === "search") renderSearchResults();
         if (state.activeNav === "profile" && state.profileTab === "myads") renderProfileView();
       }, (err) => {
+        clearLoadingTimeout();
         state.loadingProducts = false;
+        state.connectionError = err && err.message ? err.message : "Unable to load listings.";
+        renderStatusBanner();
         renderHomeFeeds();
-        showToast("Unable to load listings: " + err.message, "error");
-      });
+        showToast("Unable to load listings: " + (err && err.message ? err.message : "Network error"), "error");
+      }, "public", "products");
 
       // Alerts Feed (Price drops & newly approved items)
       subscribeRTDB(query(ref(state.db, "alerts"), limitToLast(30)), (snap) => {
@@ -2501,7 +3300,7 @@
           .map(([id, a]) => ({ id, ...a }))
           .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
         if (state.activeNav === "notifications") renderNotificationsView();
-      });
+      }, (err) => handleRtdbListenerError("alerts", err), "public", "alerts");
     }
 
     function syncChatsArray() {
@@ -2522,7 +3321,7 @@
           }
           if (state.activeNav === "profile") renderProfileView();
         }
-      }, null, "user");
+      }, (err) => handleRtdbListenerError(`users/${uid}`, err), "user", "userProfile");
 
       // Wishlist
       subscribeRTDB(ref(state.db, `wishlists/${uid}`), (snap) => {
@@ -2530,7 +3329,7 @@
         renderHomeFeeds();
         if (state.activeNav === "search") renderSearchResults();
         if (state.activeNav === "profile") renderProfileView();
-      }, null, "user");
+      }, (err) => handleRtdbListenerError(`wishlists/${uid}`, err), "user", "wishlist");
 
       // Notifications
       subscribeRTDB(query(ref(state.db, `notifications/${uid}`), limitToLast(50)), (snap) => {
@@ -2540,12 +3339,12 @@
           .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
         updateInboxBadge();
         if (state.activeNav === "notifications") renderNotificationsView();
-      }, null, "user");
+      }, (err) => handleRtdbListenerError(`notifications/${uid}`, err), "user", "notifications");
 
       // Blocked users list
       subscribeRTDB(ref(state.db, `userBlocks/${uid}`), (snap) => {
         state.blockedMap = snap.val() || {};
-      }, null, "user");
+      }, (err) => handleRtdbListenerError(`userBlocks/${uid}`, err), "user", "userBlocks");
 
       // Participant-aware chats via userChats/{uid} (never reads /chats root)
       subscribeRTDB(ref(state.db, `userChats/${uid}`), (snap) => {
@@ -2574,13 +3373,13 @@
               }
               syncChatsArray();
             },
-            (err) => console.warn("Chat read notice:", err.code || err.message)
+            (err) => handleRtdbListenerError(`chats/${cid}`, err)
           );
           state.chatItemListeners[cid] = unsub;
         });
 
         syncChatsArray();
-      }, null, "user");
+      }, (err) => handleRtdbListenerError(`userChats/${uid}`, err), "user", "userChats");
 
       // Transactions
       subscribeRTDB(query(ref(state.db, `transactions/${uid}`), limitToLast(40)), (snap) => {
@@ -2589,7 +3388,7 @@
           .map(([id, t]) => ({ id, ...t }))
           .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
         if (state.activeNav === "profile") renderProfileView();
-      }, null, "user");
+      }, (err) => handleRtdbListenerError(`transactions/${uid}`, err), "user", "transactions");
     }
 
     function applyAppSettings() {
@@ -2630,121 +3429,46 @@
       btn.addEventListener("click", () => switchNav(btn.dataset.nav));
     });
 
-    function renderStatusBanner(type = "", msg = "") {
+    function renderStatusBanner() {
       const box = document.getElementById("statusBannerContainer");
-      const cfg = getSavedFirebaseConfig();
+      if (!box) return;
 
       if (!navigator.onLine) {
         box.innerHTML = `
           <div class="status-strip warn">
             <div><i class="fa-solid fa-wifi"></i> <strong>Offline Mode:</strong> Check your internet connection to sync live listings.</div>
+            <button class="status-strip-btn" id="retryConnBtn" type="button">Retry</button>
           </div>`;
+        document.getElementById("retryConnBtn").addEventListener("click", refreshMarketplaceData);
         return;
       }
 
-      if (type === "error") {
+      if (state.firebaseConnected && !state.connectionError) {
+        box.innerHTML = "";
+        return;
+      }
+
+      if (state.connectionError) {
         box.innerHTML = `
           <div class="status-strip error">
-            <div><i class="fa-solid fa-circle-exclamation"></i> ${escapeHtml(msg)}</div>
-            <button class="status-strip-btn" id="openFirebaseSetupBtn" type="button">Edit Config</button>
+            <div><i class="fa-solid fa-circle-exclamation"></i> ${escapeHtml(state.connectionError)}</div>
+            <button class="status-strip-btn" id="retryConnBtn" type="button">Retry</button>
           </div>`;
-        document.getElementById("openFirebaseSetupBtn").addEventListener("click", openFirebaseSetupModal);
+        document.getElementById("retryConnBtn").addEventListener("click", refreshMarketplaceData);
         return;
       }
 
-      if (type === "connecting") {
+      if (state.connectionTimedOut) {
         box.innerHTML = `
           <div class="status-strip warn">
-            <div><i class="fa-solid fa-spinner fa-spin"></i> ${escapeHtml(msg || "Connecting to Firebase...")}</div>
+            <div><i class="fa-solid fa-clock"></i> Taking longer than expected to load live listings.</div>
+            <button class="status-strip-btn" id="retryConnBtn" type="button">Retry</button>
           </div>`;
+        document.getElementById("retryConnBtn").addEventListener("click", refreshMarketplaceData);
         return;
       }
 
       box.innerHTML = "";
-    }
-
-    function openFirebaseSetupModal() {
-      const current = getSavedFirebaseConfig();
-      openModal({
-        title: "Firebase Configuration",
-        bodyHtml: `
-          <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">
-            Paste your Firebase Web SDK JSON object or enter your project credentials below. Configuration is stored locally in your browser/WebView.
-          </p>
-          <div class="form-group">
-            <label class="form-label">Quick Paste Firebase Config JSON</label>
-            <textarea class="form-control" id="fbJsonPaste" placeholder='{"apiKey":"...","authDomain":"...","databaseURL":"https://...","projectId":"...","appId":"..."}'></textarea>
-          </div>
-          <div class="form-group">
-            <label class="form-label">API Key *</label>
-            <input class="form-control" id="fbApiKey" value="${escapeHtml(current.apiKey || "")}" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Auth Domain *</label>
-            <input class="form-control" id="fbAuthDomain" value="${escapeHtml(current.authDomain || "")}" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Realtime Database URL *</label>
-            <input class="form-control" id="fbDatabaseUrl" value="${escapeHtml(current.databaseURL || "")}" />
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label">Project ID *</label>
-              <input class="form-control" id="fbProjectId" value="${escapeHtml(current.projectId || "")}" />
-            </div>
-            <div class="form-group">
-              <label class="form-label">App ID *</label>
-              <input class="form-control" id="fbAppId" value="${escapeHtml(current.appId || "")}" />
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Messaging Sender ID (Optional)</label>
-            <input class="form-control" id="fbSenderId" value="${escapeHtml(current.messagingSenderId || "")}" />
-          </div>
-        `,
-        footerHtml: `
-          <button class="btn btn-outline" id="resetFbBtn" type="button">Reset</button>
-          <button class="btn btn-primary" id="saveFbBtn" type="button" style="flex:1">Save &amp; Connect</button>
-        `,
-        onOpen: () => {
-          document.getElementById("fbJsonPaste").addEventListener("input", (e) => {
-            const parsed = parseFirebaseConfigInput(e.target.value);
-            if (parsed) {
-              if (parsed.apiKey) document.getElementById("fbApiKey").value = parsed.apiKey;
-              if (parsed.authDomain) document.getElementById("fbAuthDomain").value = parsed.authDomain;
-              if (parsed.databaseURL) document.getElementById("fbDatabaseUrl").value = parsed.databaseURL;
-              if (parsed.projectId) document.getElementById("fbProjectId").value = parsed.projectId;
-              if (parsed.appId) document.getElementById("fbAppId").value = parsed.appId;
-              if (parsed.messagingSenderId) document.getElementById("fbSenderId").value = parsed.messagingSenderId;
-            }
-          });
-
-          document.getElementById("resetFbBtn").addEventListener("click", () => {
-            localStorage.removeItem(STORAGE_KEYS.FIREBASE_CFG);
-            closeModal();
-            initFirebase();
-          });
-
-          document.getElementById("saveFbBtn").addEventListener("click", () => {
-            const cfg = {
-              apiKey: document.getElementById("fbApiKey").value.trim(),
-              authDomain: document.getElementById("fbAuthDomain").value.trim(),
-              databaseURL: document.getElementById("fbDatabaseUrl").value.trim().replace(/\/+$/, ""),
-              projectId: document.getElementById("fbProjectId").value.trim(),
-              messagingSenderId: document.getElementById("fbSenderId").value.trim(),
-              appId: document.getElementById("fbAppId").value.trim()
-            };
-            if (!isConfigValid(cfg)) {
-              showToast("Enter valid API Key, Auth Domain, Project ID, App ID, and HTTPS Firebase Database URL.", "error");
-              return;
-            }
-            localStorage.setItem(STORAGE_KEYS.FIREBASE_CFG, JSON.stringify(cfg));
-            closeModal();
-            showToast("Connecting to Firebase...", "success");
-            initFirebase();
-          });
-        }
-      });
     }
 
     /* =========================================================
@@ -2974,12 +3698,18 @@
         latestEl.innerHTML = `
           <div class="empty-state" style="grid-column:1/-1;">
             <div class="empty-state-icon"><i class="fa-solid fa-store"></i></div>
-            <h3>No approved listings found</h3>
-            <p>Try changing your city or category filter, or be the first to post an ad!</p>
-            <button class="btn btn-primary btn-sm" id="emptyCtaBtn" type="button">
-              <i class="fa-solid fa-plus"></i> Post an Ad
-            </button>
+            <h3>No items yet</h3>
+            <p>Check back soon, adjust your filters, or be the first to post an ad!</p>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" id="emptyRetryBtn" type="button">
+                <i class="fa-solid fa-arrows-rotate"></i> Retry
+              </button>
+              <button class="btn btn-primary btn-sm" id="emptyCtaBtn" type="button">
+                <i class="fa-solid fa-plus"></i> Post an Ad
+              </button>
+            </div>
           </div>`;
+        document.getElementById("emptyRetryBtn").addEventListener("click", refreshMarketplaceData);
         document.getElementById("emptyCtaBtn").addEventListener("click", () => switchNav("sell"));
       } else {
         latestEl.innerHTML = approved.map(buildProductCardHtml).join("");
@@ -3033,28 +3763,50 @@
       });
     });
 
-    function requestGpsLocation(cb) {
+    function requestGpsLocation(cb, errCb) {
       if (!navigator.geolocation) {
-        showToast("Geolocation is not supported on this device.", "error");
+        const msg = "Geolocation is not supported on this device. Please select your city manually.";
+        showToast(msg, "error");
+        if (errCb) errCb(msg);
         return;
       }
-      showToast("Getting GPS coordinates...", "info");
+      showToast("Detecting high-accuracy GPS location...", "info");
       navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          state.userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-          showToast("GPS coordinates updated for nearby discovery!", "success");
+        async (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          const detectedCity = await reverseGeocodeCity(lat, lng);
+          state.userCoords = { lat, lng, city: detectedCity };
+          if (detectedCity) {
+            showToast(`Location detected: ${detectedCity}`, "success");
+          } else {
+            showToast("GPS coordinates updated for nearby discovery!", "success");
+          }
           renderHomeFeeds();
           if (state.activeNav === "search") renderSearchResults();
           if (cb) cb(state.userCoords);
         },
         (err) => {
-          showToast("GPS permission denied or unavailable.", "warning");
+          let msg = "Could not detect GPS location. You can choose your city manually.";
+          if (err && err.code === 1) {
+            msg = "Location permission denied. Enable it in Phone Settings → Apps → ReStore → Permissions → Location (or browser site settings), or pick a city manually.";
+          } else if (err && err.code === 3) {
+            msg = "Location request timed out. Turn on GPS / High Accuracy mode or pick your city manually.";
+          }
+          showToast(msg, "warning");
+          if (errCb) errCb(msg, err);
         },
-        { enableHighAccuracy: false, timeout: 8000 }
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
       );
     }
 
-    document.getElementById("enableGpsBtn").addEventListener("click", () => requestGpsLocation());
+    document.getElementById("enableGpsBtn").addEventListener("click", () => {
+      requestGpsLocation((coords) => {
+        if (coords && coords.city) {
+          document.getElementById("currentLocationLabel").textContent = coords.city;
+        }
+      });
+    });
 
     /* =========================================================
        10. SEARCH, SUGGESTIONS, RECENT SEARCHES & FILTERS
@@ -3373,92 +4125,167 @@
       localStorage.setItem(STORAGE_KEYS.RECENT_VIEWED, JSON.stringify(list));
     }
 
-    async function openProductDetail(productId) {
-      let p = state.productsMap[productId];
-      if (!p && state.firebaseReady) {
-        try {
-          const snap = await get(ref(state.db, `products/${productId}`));
-          if (snap.exists()) p = { id: productId, ...snap.val() };
-        } catch {}
-      }
-      if (!p) {
-        showToast("This listing is no longer available.", "error");
+    const productDetailPageEl = document.getElementById("productDetailPage");
+    const detailPageBodyEl = document.getElementById("detailPageBody");
+    const detailPageErrorEl = document.getElementById("detailPageError");
+    const detailPageFooterEl = document.getElementById("detailPageFooter");
+    const detailPageFooterInnerEl = document.getElementById("detailPageFooterInner");
+
+    function setDetailPageError(msg) {
+      if (!detailPageErrorEl) return;
+      if (!msg) {
+        detailPageErrorEl.textContent = "";
+        detailPageErrorEl.classList.remove("visible");
         return;
       }
+      detailPageErrorEl.textContent = msg;
+      detailPageErrorEl.classList.add("visible");
+    }
 
-      recordRecentlyViewed(p.id);
+    function closeProductDetail() {
+      closeModal();
+      if (productDetailPageEl) {
+        productDetailPageEl.classList.remove("open");
+        productDetailPageEl.setAttribute("aria-hidden", "true");
+      }
+      const appShell = document.getElementById("appShell");
+      if (appShell && !document.getElementById("authPage").classList.contains("active")) {
+        appShell.style.display = "";
+      }
+      setDetailPageError("");
+      if (typeof state.lastScrollY === "number") {
+        window.scrollTo(0, state.lastScrollY);
+      }
+    }
 
-      // Increment analytics view count only when authenticated (avoids unauthorized product writes)
-      let displayViews = Number(p.views || 0);
-      if (state.firebaseReady) {
-        try {
-          if (state.user && !state.isBlocked) {
-            await runTransaction(ref(state.db, `analytics/${p.id}/views`), (curr) => (Number(curr) || 0) + 1);
-            update(ref(state.db, `analytics/${p.id}`), { lastViewedAt: Date.now() }).catch(() => {});
+    document.getElementById("detailBackBtn").addEventListener("click", closeProductDetail);
+    document.getElementById("detailCloseBtn").addEventListener("click", closeProductDetail);
+
+    async function openProductDetail(productId) {
+      closeModal();
+      setDetailPageError("");
+      state.lastScrollY = window.scrollY || 0;
+
+      const appShell = document.getElementById("appShell");
+      if (appShell) appShell.style.display = "none";
+      if (productDetailPageEl) {
+        productDetailPageEl.classList.add("open");
+        productDetailPageEl.setAttribute("aria-hidden", "false");
+      }
+      window.scrollTo(0, 0);
+
+      try {
+        if (!productId) {
+          throw new Error("Invalid product identifier.");
+        }
+
+        let p = state.productsMap[productId];
+        if (!p && state.firebaseReady && state.db) {
+          detailPageBodyEl.innerHTML = `<div class="empty-state"><i class="fa-solid fa-spinner fa-spin" style="font-size:24px;color:var(--primary)"></i><p style="margin-top:10px;">Loading product details...</p></div>`;
+          detailPageFooterEl.classList.add("hidden");
+          const snap = await get(ref(state.db, `products/${productId}`));
+          if (snap.exists()) {
+            p = { id: productId, ...snap.val() };
+            state.productsMap[productId] = p;
           }
-          const aSnap = await get(ref(state.db, `analytics/${p.id}/views`));
-          if (aSnap.exists()) displayViews = Math.max(displayViews, Number(aSnap.val()) || 0);
-        } catch {}
-      }
+        }
 
-      const imgs = (p.images && p.images.length) ? p.images.map(safeImgUrl) : [FALLBACK_SVG];
-      let imgIdx = 0;
+        if (!p) {
+          detailPageBodyEl.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-state-icon"><i class="fa-solid fa-box-open"></i></div>
+              <h3>Listing unavailable</h3>
+              <p>This product could not be found or may have been removed.</p>
+              <button class="btn btn-primary btn-sm" id="detailEmptyBackBtn" type="button">Back to Marketplace</button>
+            </div>`;
+          detailPageFooterEl.classList.add("hidden");
+          document.getElementById("detailEmptyBackBtn").addEventListener("click", closeProductDetail);
+          return;
+        }
 
-      // Load seller profile & reviews
-      let seller = { name: p.sellerName || "Seller", city: p.location || "", phone: p.contactPhone || "", photoURL: "", premiumSeller: p.sellerPremium || false };
-      let reviews = [];
-      if (state.firebaseReady && p.sellerId) {
-        try {
-          const [sSnap, rSnap] = await Promise.all([
-            get(ref(state.db, `users/${p.sellerId}`)),
-            get(ref(state.db, `reviews/${p.sellerId}`))
-          ]);
-          if (sSnap.exists()) seller = { ...seller, ...sSnap.val() };
-          if (rSnap.exists()) reviews = Object.values(rSnap.val());
-        } catch {}
-      }
+        recordRecentlyViewed(p.id);
 
-      const avgRating = reviews.length
-        ? (reviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / reviews.length).toFixed(1)
-        : "New";
+        const imgs = (Array.isArray(p.images) && p.images.length) ? p.images.map(safeImgUrl) : [FALLBACK_SVG];
+        let imgIdx = 0;
 
-      const isFav = Boolean(state.wishlist && state.wishlist[p.id]);
-      const isMine = state.user && state.user.uid === p.sellerId;
-      const related = getApprovedProducts().filter(x => x.id !== p.id && x.category === p.category).slice(0, 6);
-      const phoneDigits = String(p.contactPhone || seller.phone || "").replace(/\D/g, "");
-      const hasDrop = p.previousPrice && Number(p.previousPrice) > Number(p.price);
+        let seller = {
+          name: p.sellerName || "Seller",
+          city: p.location || "India",
+          photoURL: "",
+          premiumSeller: Boolean(p.sellerPremium)
+        };
+        let displayViews = Number(p.views || 0);
 
-      openModal({
-        title: "Product Details",
-        bodyHtml: `
+        const isFav = Boolean(state.wishlist && state.wishlist[p.id]);
+        const isMine = Boolean(state.user && state.user.uid === p.sellerId);
+        const related = getApprovedProducts().filter(x => x.id !== p.id && x.category === p.category).slice(0, 6);
+        const hasDrop = p.previousPrice && Number(p.previousPrice) > Number(p.price);
+        const allowCalls = p.allowCalls !== false;
+        const activeCoords = getActiveCoords();
+        const detailDist = activeCoords && p.latitude != null && p.longitude != null
+          ? haversineKm(activeCoords.lat, activeCoords.lng, Number(p.latitude), Number(p.longitude))
+          : null;
+        const maskedDisplay = p.maskedPhone || "+91 98XXXXXX10";
+
+        let contactBoxHtml = "";
+        if (!allowCalls) {
+          contactBoxHtml = `
+            <div class="private-contact-card">
+              <div>
+                <div style="font-weight:700;font-size:13.5px;"><i class="fa-solid fa-comments" style="color:var(--primary)"></i> Chat Only</div>
+                <div style="font-size:12px;color:var(--text-secondary);">Seller prefers in-app messages for this listing.</div>
+              </div>
+              <span class="badge badge-pending">No Calls</span>
+            </div>`;
+        } else if (!state.user) {
+          contactBoxHtml = `
+            <div class="private-contact-card">
+              <div>
+                <div style="font-weight:700;font-size:13.5px;"><i class="fa-solid fa-lock" style="color:var(--primary)"></i> ${escapeHtml(maskedDisplay)}</div>
+                <div style="font-size:12px;color:var(--text-secondary);">Sign in to view seller's verified phone number.</div>
+              </div>
+              <button class="btn btn-primary btn-sm" id="detailLoginContactBtn" type="button">Login to View</button>
+            </div>`;
+        } else {
+          contactBoxHtml = `
+            <div class="private-contact-card" id="detailContactBox">
+              <div>
+                <div style="font-weight:700;font-size:13.5px;"><i class="fa-solid fa-phone" style="color:var(--primary)"></i> Seller Contact Protected</div>
+                <div style="font-size:12px;color:var(--text-secondary);">${escapeHtml(maskedDisplay)} · Tap to reveal</div>
+              </div>
+              <button class="btn btn-primary btn-sm" id="showContactBtn" type="button"><i class="fa-solid fa-eye"></i> Show Contact</button>
+            </div>`;
+        }
+
+        detailPageBodyEl.innerHTML = `
           <div class="detail-gallery">
-            <img id="detailMainImg" src="${escapeHtml(imgs[0])}" alt="${escapeHtml(p.title)}" onerror="this.src='${FALLBACK_SVG}'" />
+            <img id="detailMainImg" src="${escapeHtml(imgs[0])}" alt="${escapeHtml(p.title || "Product")}" onerror="this.src='${FALLBACK_SVG}'" />
             ${imgs.length > 1 ? `
-              <button class="gallery-nav prev" id="galleryPrev" type="button"><i class="fa-solid fa-chevron-left"></i></button>
-              <button class="gallery-nav next" id="galleryNext" type="button"><i class="fa-solid fa-chevron-right"></i></button>
+              <button class="gallery-nav prev" id="galleryPrev" type="button" aria-label="Previous Image"><i class="fa-solid fa-chevron-left"></i></button>
+              <button class="gallery-nav next" id="galleryNext" type="button" aria-label="Next Image"><i class="fa-solid fa-chevron-right"></i></button>
             ` : ""}
           </div>
           ${imgs.length > 1 ? `
             <div class="thumb-strip" id="detailThumbStrip">
-              ${imgs.map((u, idx) => `<img class="thumb-item ${idx === 0 ? "active" : ""}" data-idx="${idx}" src="${escapeHtml(u)}" onerror="this.src='${FALLBACK_SVG}'" />`).join("")}
+              ${imgs.map((u, idx) => `<img class="thumb-item ${idx === 0 ? "active" : ""}" data-idx="${idx}" src="${escapeHtml(u)}" alt="Thumbnail ${idx + 1}" onerror="this.src='${FALLBACK_SVG}'" />`).join("")}
             </div>
           ` : ""}
 
           <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:8px;">
-            <div>
+            <div style="min-width:0;flex:1;">
               <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
                 <span style="font-size:24px;font-weight:900;">${formatPrice(p.price)}</span>
                 ${hasDrop ? `<span class="card-old-price">${formatPrice(p.previousPrice)}</span>` : ""}
               </div>
-              <h2 style="font-size:18px;font-weight:700;margin-top:4px;">${escapeHtml(p.title)}</h2>
+              <h2 style="font-size:18px;font-weight:700;margin-top:4px;">${escapeHtml(p.title || "Untitled Listing")}</h2>
             </div>
-            <button class="icon-pill-btn" id="detailFavBtn" type="button" aria-label="Wishlist">
+            <button class="icon-pill-btn" id="detailFavBtn" type="button" aria-label="Wishlist" style="min-width:48px;min-height:48px;">
               <i class="${isFav ? "fa-solid" : "fa-regular"} fa-heart" style="color:${isFav ? "var(--error)" : "inherit"};font-size:18px;"></i>
             </button>
           </div>
 
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
-            <span class="badge badge-approved">${escapeHtml(getCategoryLabel(findCategoryByIdOrName(p.category)) || p.category)}</span>
+            <span class="badge badge-approved">${escapeHtml(getCategoryLabel(findCategoryByIdOrName(p.category)) || p.category || "Marketplace")}</span>
             ${p.subcategory ? `<span class="pill-chip" style="min-height:24px;padding:2px 10px;font-size:11px;">${escapeHtml(p.subcategory)}</span>` : ""}
             ${p.urgent ? `<span class="badge badge-urgent">Urgent</span>` : ""}
             ${p.featured ? `<span class="badge badge-featured">Featured</span>` : ""}
@@ -3466,33 +4293,33 @@
           </div>
 
           <div class="spec-grid">
-            <div class="spec-box"><div class="spec-k">Condition</div><div class="spec-v">${escapeHtml(p.condition || "N/A")}</div></div>
-            <div class="spec-box"><div class="spec-k">Location</div><div class="spec-v">${escapeHtml(p.location || "India")}</div></div>
+            <div class="spec-box"><div class="spec-k">Condition</div><div class="spec-v">${escapeHtml(p.condition || "Used")}</div></div>
+            <div class="spec-box"><div class="spec-k">City &amp; Distance</div><div class="spec-v">${escapeHtml(p.location || "India")}${detailDist !== null ? ` · ${detailDist} km away` : ""}</div></div>
             <div class="spec-box"><div class="spec-k">Brand</div><div class="spec-v">${escapeHtml(p.brand || "—")}</div></div>
             <div class="spec-box"><div class="spec-k">Model</div><div class="spec-v">${escapeHtml(p.model || "—")}</div></div>
-            <div class="spec-box"><div class="spec-k">Posted</div><div class="spec-v">${new Date(p.createdAt || Date.now()).toLocaleDateString()}</div></div>
-            <div class="spec-box"><div class="spec-k">Views</div><div class="spec-v">${displayViews}</div></div>
+            <div class="spec-box"><div class="spec-k">Posted</div><div class="spec-v">${escapeHtml(timeAgo(p.createdAt))} · ${new Date(p.createdAt || Date.now()).toLocaleDateString()}</div></div>
+            <div class="spec-box"><div class="spec-k">Views</div><div class="spec-v" id="detailViewsValue">${displayViews}</div></div>
           </div>
 
           <div class="form-card" style="padding:14px;">
             <div style="font-weight:700;margin-bottom:6px;">Description</div>
-            <p style="font-size:13.5px;color:var(--text-secondary);white-space:pre-line;">${escapeHtml(p.description || "")}</p>
+            <p style="font-size:13.5px;color:var(--text-secondary);white-space:pre-line;">${escapeHtml(p.description || "No description provided.")}</p>
           </div>
 
           <!-- Seller Profile Card -->
           <div class="form-card" style="padding:14px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-              <div style="display:flex;align-items:center;gap:10px;">
-                <div class="avatar-lg" style="width:48px;height:48px;font-size:18px;background:var(--primary-soft);color:var(--primary);border:none;">
-                  ${isValidHttpsUrl(seller.photoURL) ? `<img src="${escapeHtml(seller.photoURL)}" onerror="this.remove()" />` : escapeHtml((seller.name || "S").charAt(0).toUpperCase())}
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                <div class="avatar-lg" id="detailSellerAvatar" style="width:48px;height:48px;font-size:18px;background:var(--primary-soft);color:var(--primary);border:none;">
+                  ${escapeHtml((seller.name || "S").charAt(0).toUpperCase())}
                 </div>
-                <div>
-                  <div style="font-weight:700;display:flex;align-items:center;gap:6px;">
+                <div style="min-width:0;">
+                  <div style="font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap;" id="detailSellerName">
                     ${escapeHtml(seller.name)}
                     ${seller.premiumSeller ? `<span class="badge badge-approved" style="font-size:9px;"><i class="fa-solid fa-crown"></i> Premium</span>` : ""}
                   </div>
-                  <div style="font-size:12px;color:var(--text-secondary);">
-                    <i class="fa-solid fa-star" style="color:var(--warning)"></i> ${avgRating} (${reviews.length} reviews)
+                  <div style="font-size:12px;color:var(--text-secondary);" id="detailSellerRating">
+                    <i class="fa-solid fa-star" style="color:var(--warning)"></i> New Seller
                   </div>
                 </div>
               </div>
@@ -3500,10 +4327,10 @@
             </div>
           </div>
 
+          ${contactBoxHtml}
+
           <!-- Quick Utility Buttons -->
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-            ${phoneDigits ? `<a class="btn btn-outline btn-sm" href="tel:${escapeHtml(phoneDigits)}"><i class="fa-solid fa-phone" style="color:var(--primary)"></i> Call Seller</a>` : ""}
-            ${phoneDigits ? `<a class="btn btn-whatsapp btn-sm" href="https://wa.me/${escapeHtml(phoneDigits)}?text=${encodeURIComponent("Hi, I'm interested in your ReStore listing: " + p.title)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>` : ""}
             <button class="btn btn-outline btn-sm" id="detailShareBtn" type="button"><i class="fa-solid fa-share-nodes"></i> Share</button>
             ${!isMine ? `<button class="btn btn-outline btn-sm" id="detailReportBtn" type="button" style="color:var(--error)"><i class="fa-solid fa-flag"></i> Report</button>` : ""}
           </div>
@@ -3516,55 +4343,148 @@
               </div>
             </div>
           ` : ""}
-        `,
-        footerHtml: isMine ? `
+        `;
+
+        const loginContactBtn = document.getElementById("detailLoginContactBtn");
+        if (loginContactBtn) {
+          loginContactBtn.addEventListener("click", () => {
+            closeProductDetail();
+            openAuthPage();
+          });
+        }
+        const showContactBtn = document.getElementById("showContactBtn");
+        if (showContactBtn) {
+          showContactBtn.addEventListener("click", async () => {
+            if (!requireAuth()) return;
+            showContactBtn.disabled = true;
+            showContactBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Loading...`;
+            try {
+              const snap = await get(ref(state.db, `privateContacts/${p.id}`));
+              const rawPhone = snap.exists() ? (snap.val()?.phone || "") : (p.contactPhone || "");
+              const check = validateIndianPhone(rawPhone);
+              const displayNum = check.valid ? check.normalized : rawPhone;
+              const digits = String(displayNum || "").replace(/\D/g, "");
+              const box = document.getElementById("detailContactBox");
+              if (!box) return;
+              if (!digits) {
+                box.innerHTML = `<div><strong>Number unavailable</strong><div style="font-size:12px;color:var(--text-secondary);">Seller chose in-app chat.</div></div>`;
+                return;
+              }
+              box.innerHTML = `
+                <div>
+                  <div style="font-weight:800;font-size:15px;color:var(--primary-dark);">${escapeHtml(displayNum)}</div>
+                  <div style="font-size:11.5px;color:var(--text-secondary);">Verified seller phone</div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <a class="btn btn-outline btn-sm" href="tel:${escapeHtml(digits)}"><i class="fa-solid fa-phone" style="color:var(--primary)"></i> Call</a>
+                  <a class="btn btn-whatsapp btn-sm" href="https://wa.me/${escapeHtml(digits)}?text=${encodeURIComponent("Hi, I'm interested in your ReStore listing: " + (p.title || ""))}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>
+                </div>`;
+            } catch (err) {
+              showContactBtn.disabled = false;
+              showContactBtn.innerHTML = `<i class="fa-solid fa-eye"></i> Show Contact`;
+              showToast("Could not load contact number: " + (err?.message || "Permission denied"), "error");
+            }
+          });
+        }
+
+        detailPageFooterInnerEl.innerHTML = isMine ? `
           <button class="btn btn-outline" id="detailEditMineBtn" type="button" style="flex:1"><i class="fa-solid fa-pen"></i> Edit Ad</button>
           <button class="btn btn-primary" id="detailToggleSoldBtn" type="button" style="flex:1">${p.status === "sold" ? "Mark Available" : "Mark Sold"}</button>
         ` : `
           <button class="btn btn-outline" id="makeOfferBtn" type="button"><i class="fa-solid fa-handshake"></i> Make Offer</button>
-          <button class="btn btn-primary" id="chatToBuyBtn" type="button" style="flex:1"><i class="fa-solid fa-comment-dots"></i> Chat to Buy</button>
-        `,
-        onOpen: () => {
-          const updateImg = (idx) => {
-            imgIdx = (idx + imgs.length) % imgs.length;
-            document.getElementById("detailMainImg").src = imgs[imgIdx];
-            modalBody.querySelectorAll(".thumb-item").forEach((t, i) => t.classList.toggle("active", i === imgIdx));
-          };
-          if (imgs.length > 1) {
-            document.getElementById("galleryPrev").addEventListener("click", () => updateImg(imgIdx - 1));
-            document.getElementById("galleryNext").addEventListener("click", () => updateImg(imgIdx + 1));
-            modalBody.querySelectorAll(".thumb-item").forEach(t => t.addEventListener("click", () => updateImg(Number(t.dataset.idx))));
-          }
+          <button class="btn btn-primary" id="chatToBuyBtn" type="button" style="flex:1"><i class="fa-solid fa-comment-dots"></i> Chat with Seller</button>
+        `;
+        detailPageFooterEl.classList.remove("hidden");
 
-          document.getElementById("detailFavBtn").addEventListener("click", async () => {
-            await toggleWishlist(p.id);
-            const nowFav = Boolean(state.wishlist[p.id]);
-            document.getElementById("detailFavBtn").innerHTML = `<i class="${nowFav ? "fa-solid" : "fa-regular"} fa-heart" style="color:${nowFav ? "var(--error)" : "inherit"};font-size:18px;"></i>`;
-          });
-
-          document.getElementById("detailShareBtn").addEventListener("click", () => shareProduct(p));
-          if (document.getElementById("detailReportBtn")) {
-            document.getElementById("detailReportBtn").addEventListener("click", () => openReportModal("product", p.id, p.title, p.sellerId));
-          }
-          if (document.getElementById("rateSellerBtn")) {
-            document.getElementById("rateSellerBtn").addEventListener("click", () => openReviewModal(p.sellerId, seller.name, p.id));
-          }
-
-          const relScroll = document.getElementById("relatedProductsScroll");
-          if (relScroll) bindProductCardEvents(relScroll);
-
-          if (isMine) {
-            document.getElementById("detailEditMineBtn").addEventListener("click", () => {
-              closeModal();
-              startEditAd(p);
-            });
-            document.getElementById("detailToggleSoldBtn").addEventListener("click", () => toggleProductSoldStatus(p));
-          } else {
-            document.getElementById("chatToBuyBtn").addEventListener("click", () => startChatWithSeller(p));
-            document.getElementById("makeOfferBtn").addEventListener("click", () => openOfferDialog(p));
-          }
+        const updateImg = (idx) => {
+          imgIdx = (idx + imgs.length) % imgs.length;
+          const mainImg = document.getElementById("detailMainImg");
+          if (mainImg) mainImg.src = imgs[imgIdx];
+          detailPageBodyEl.querySelectorAll(".thumb-item").forEach((t, i) => t.classList.toggle("active", i === imgIdx));
+        };
+        if (imgs.length > 1) {
+          document.getElementById("galleryPrev").addEventListener("click", () => updateImg(imgIdx - 1));
+          document.getElementById("galleryNext").addEventListener("click", () => updateImg(imgIdx + 1));
+          detailPageBodyEl.querySelectorAll(".thumb-item").forEach(t => t.addEventListener("click", () => updateImg(Number(t.dataset.idx))));
         }
-      });
+
+        document.getElementById("detailFavBtn").addEventListener("click", async () => {
+          await toggleWishlist(p.id);
+          const nowFav = Boolean(state.wishlist[p.id]);
+          const favBtn = document.getElementById("detailFavBtn");
+          if (favBtn) {
+            favBtn.innerHTML = `<i class="${nowFav ? "fa-solid" : "fa-regular"} fa-heart" style="color:${nowFav ? "var(--error)" : "inherit"};font-size:18px;"></i>`;
+          }
+        });
+
+        document.getElementById("detailShareBtn").addEventListener("click", () => shareProduct(p));
+        if (document.getElementById("detailReportBtn")) {
+          document.getElementById("detailReportBtn").addEventListener("click", () => openReportModal("product", p.id, p.title, p.sellerId));
+        }
+        if (document.getElementById("rateSellerBtn")) {
+          document.getElementById("rateSellerBtn").addEventListener("click", () => openReviewModal(p.sellerId, seller.name, p.id));
+        }
+
+        const relScroll = document.getElementById("relatedProductsScroll");
+        if (relScroll) bindProductCardEvents(relScroll);
+
+        if (isMine) {
+          document.getElementById("detailEditMineBtn").addEventListener("click", () => {
+            closeProductDetail();
+            startEditAd(p);
+          });
+          document.getElementById("detailToggleSoldBtn").addEventListener("click", async () => {
+            await toggleProductSoldStatus(p);
+            closeProductDetail();
+          });
+        } else {
+          document.getElementById("chatToBuyBtn").addEventListener("click", () => startChatWithSeller(p));
+          document.getElementById("makeOfferBtn").addEventListener("click", () => openOfferDialog(p));
+        }
+
+        // Hydrate views, seller profile, and reviews asynchronously without blocking display
+        if (state.firebaseReady && state.db) {
+          (async () => {
+            try {
+              if (state.user && !state.isBlocked) {
+                await runTransaction(ref(state.db, `analytics/${p.id}/views`), (curr) => (Number(curr) || 0) + 1).catch(() => {});
+                update(ref(state.db, `analytics/${p.id}`), { lastViewedAt: Date.now() }).catch(() => {});
+              }
+              const aSnap = await get(ref(state.db, `analytics/${p.id}/views`)).catch(() => null);
+              if (aSnap && aSnap.exists()) {
+                displayViews = Math.max(displayViews, Number(aSnap.val()) || 0);
+                const viewsEl = document.getElementById("detailViewsValue");
+                if (viewsEl) viewsEl.textContent = String(displayViews);
+              }
+              if (p.sellerId) {
+                const rSnap = await get(ref(state.db, `reviews/${p.sellerId}`)).catch(() => null);
+                if (rSnap && rSnap.exists()) {
+                  const reviews = Object.values(rSnap.val());
+                  const avgRating = reviews.length
+                    ? (reviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / reviews.length).toFixed(1)
+                    : "New";
+                  const ratingEl = document.getElementById("detailSellerRating");
+                  if (ratingEl) {
+                    ratingEl.innerHTML = `<i class="fa-solid fa-star" style="color:var(--warning)"></i> ${escapeHtml(avgRating)} (${reviews.length} reviews)`;
+                  }
+                }
+              }
+            } catch {}
+          })();
+        }
+      } catch (err) {
+        console.error("openProductDetail error:", err);
+        setDetailPageError("Unable to display product details: " + (err && err.message ? err.message : "Unknown error"));
+        detailPageBodyEl.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon"><i class="fa-solid fa-triangle-exclamation" style="color:var(--error)"></i></div>
+            <h3>Could not load product</h3>
+            <p>${escapeHtml(err && err.message ? err.message : "Please try again.")}</p>
+            <button class="btn btn-primary btn-sm" id="detailErrCloseBtn" type="button">Back to Marketplace</button>
+          </div>`;
+        detailPageFooterEl.classList.add("hidden");
+        document.getElementById("detailErrCloseBtn").addEventListener("click", closeProductDetail);
+      }
     }
 
     async function shareProduct(p) {
@@ -3752,48 +4672,189 @@
       catSel.onchange = () => updateSubs();
       updateSubs(selectedSub);
 
+      const currentLocVal = locSel.value;
       locSel.innerHTML = INITIAL_CITIES.filter(c => c.name !== "All Cities")
         .map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join("");
-      if (state.selectedCity && state.selectedCity !== "All Cities") locSel.value = state.selectedCity;
+      if (currentLocVal) {
+        ensureCityOption(locSel, currentLocVal);
+      } else if (state.selectedCity && state.selectedCity !== "All Cities") {
+        ensureCityOption(locSel, state.selectedCity);
+      }
     }
 
-    function addImageUrlRow(val = "") {
-      const wrap = document.getElementById("imageUrlInputs");
-      if (wrap.children.length >= 6) {
-        showToast("Maximum 6 image URLs allowed per listing.", "warning");
+    function setContactPreference(pref) {
+      const allowCalls = pref !== "chat_only";
+      document.getElementById("sellAllowCalls").value = allowCalls ? "true" : "false";
+      document.getElementById("sellPhoneWrap").classList.toggle("hidden", !allowCalls);
+      document.querySelectorAll("#contactPrefGroup .contact-pref-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.pref === (allowCalls ? "calls" : "chat_only"));
+      });
+    }
+
+    document.querySelectorAll("#contactPrefGroup .contact-pref-btn").forEach(btn => {
+      btn.addEventListener("click", () => setContactPreference(btn.dataset.pref));
+    });
+
+    function setUploadError(msg) {
+      const el = document.getElementById("uploadStatusError");
+      if (!el) return;
+      if (!msg) {
+        el.textContent = "";
+        el.classList.remove("visible");
         return;
       }
-      const row = document.createElement("div");
-      row.className = "img-url-row";
-      row.innerHTML = `
-        <img class="img-preview-thumb" src="${isValidHttpsUrl(val) ? escapeHtml(val) : FALLBACK_SVG}" onerror="this.src='${FALLBACK_SVG}'" alt="Preview" />
-        <input class="form-control sell-img-url" type="url" placeholder="https://example.com/product-image.jpg" value="${escapeHtml(val)}" />
-        <button class="icon-pill-btn remove-img-row" type="button" aria-label="Remove"><i class="fa-solid fa-trash" style="color:var(--error)"></i></button>
-      `;
-      const input = row.querySelector("input");
-      const thumb = row.querySelector("img");
-      input.addEventListener("input", () => {
-        thumb.src = isValidHttpsUrl(input.value) ? input.value.trim() : FALLBACK_SVG;
-      });
-      row.querySelector(".remove-img-row").addEventListener("click", () => {
-        if (wrap.children.length <= 1) {
-          input.value = "";
-          thumb.src = FALLBACK_SVG;
-        } else {
-          row.remove();
-        }
-      });
-      wrap.appendChild(row);
+      el.textContent = msg;
+      el.classList.add("visible");
     }
 
-    document.getElementById("addImageUrlBtn").addEventListener("click", () => addImageUrlRow(""));
-    addImageUrlRow("");
+    function renderSellImagesGrid() {
+      const grid = document.getElementById("sellImagePreviewGrid");
+      const countEl = document.getElementById("sellImageCountLabel");
+      if (countEl) countEl.textContent = `${state.sellImages.length} / ${MAX_PRODUCT_IMAGES}`;
+      if (!grid) return;
+
+      if (state.sellImages.length === 0) {
+        grid.innerHTML = "";
+        return;
+      }
+
+      grid.innerHTML = state.sellImages.map(item => `
+        <div class="upload-tile" data-img-id="${escapeHtml(item.id)}">
+          <img src="${escapeHtml(item.previewUrl || item.url || FALLBACK_SVG)}" alt="Product photo" onerror="this.src='${FALLBACK_SVG}'" />
+          <button class="upload-remove-btn" type="button" data-remove-img="${escapeHtml(item.id)}" aria-label="Remove photo">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+          ${item.status === "uploading" ? `
+            <div class="upload-progress-bar">
+              Uploading ${item.progress || 0}%
+              <div class="upload-progress-fill" style="width:${item.progress || 10}%"></div>
+            </div>
+          ` : item.status === "error" ? `
+            <div class="upload-progress-bar" style="background:rgba(185,28,28,0.9);">Failed</div>
+          ` : `
+            <div class="upload-progress-bar" style="background:rgba(21,132,93,0.85);">Ready ✓</div>
+          `}
+        </div>
+      `).join("");
+
+      grid.querySelectorAll("[data-remove-img]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-remove-img");
+          const target = state.sellImages.find(x => x.id === id);
+          if (target && target.previewUrl && target.previewUrl.startsWith("blob:")) {
+            try { URL.revokeObjectURL(target.previewUrl); } catch {}
+          }
+          state.sellImages = state.sellImages.filter(x => x.id !== id);
+          renderSellImagesGrid();
+        });
+      });
+    }
+
+    async function handleSelectedImageFiles(fileList) {
+      setUploadError("");
+      setFieldErr("sellImages", "");
+      document.getElementById("err-sellImages")?.classList.remove("visible");
+
+      const files = Array.from(fileList || []).filter(f => f && (!f.type || f.type.startsWith("image/")));
+      if (!files.length) return;
+
+      const remaining = MAX_PRODUCT_IMAGES - state.sellImages.length;
+      if (remaining <= 0) {
+        showToast(`Maximum ${MAX_PRODUCT_IMAGES} photos allowed per listing.`, "warning");
+        return;
+      }
+
+      const toProcess = files.slice(0, remaining);
+      if (files.length > remaining) {
+        showToast(`Only added ${remaining} photo(s) to stay within the ${MAX_PRODUCT_IMAGES}-photo limit.`, "warning");
+      }
+
+      for (const file of toProcess) {
+        const id = "img_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+        const previewUrl = URL.createObjectURL(file);
+        const item = { id, url: "", previewUrl, progress: 5, status: "uploading", errorMsg: "" };
+        state.sellImages.push(item);
+        renderSellImagesGrid();
+
+        try {
+          const compressed = await compressImageFile(file, 1200, 0.7);
+          const secureUrl = await uploadToCloudinary(compressed, file.name, (pct) => {
+            item.progress = pct;
+            renderSellImagesGrid();
+          });
+          item.url = secureUrl;
+          item.status = "done";
+          item.progress = 100;
+          renderSellImagesGrid();
+        } catch (err) {
+          item.status = "error";
+          item.errorMsg = err && err.message ? err.message : "Upload failed.";
+          setUploadError(item.errorMsg);
+          renderSellImagesGrid();
+        }
+      }
+    }
+
+    document.getElementById("pickGalleryBtn").addEventListener("click", () => {
+      const inp = document.getElementById("sellGalleryInput");
+      inp.value = "";
+      inp.click();
+    });
+    document.getElementById("pickCameraBtn").addEventListener("click", () => {
+      const inp = document.getElementById("sellCameraInput");
+      inp.value = "";
+      inp.click();
+    });
+    document.getElementById("sellGalleryInput").addEventListener("change", (e) => handleSelectedImageFiles(e.target.files));
+    document.getElementById("sellCameraInput").addEventListener("change", (e) => handleSelectedImageFiles(e.target.files));
+
+    document.getElementById("toggleUrlFallbackBtn").addEventListener("click", () => {
+      document.getElementById("urlFallbackBox").classList.toggle("hidden");
+    });
+    document.getElementById("addFallbackUrlBtn").addEventListener("click", () => {
+      setUploadError("");
+      const inp = document.getElementById("fallbackImageUrlInput");
+      const url = (inp.value || "").trim();
+      if (!isValidHttpsUrl(url)) {
+        setUploadError("Please enter a valid HTTPS image URL (https://...).");
+        return;
+      }
+      if (state.sellImages.length >= MAX_PRODUCT_IMAGES) {
+        showToast(`Maximum ${MAX_PRODUCT_IMAGES} photos allowed per listing.`, "warning");
+        return;
+      }
+      state.sellImages.push({
+        id: "url_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        url,
+        previewUrl: url,
+        progress: 100,
+        status: "done",
+        errorMsg: ""
+      });
+      inp.value = "";
+      renderSellImagesGrid();
+      document.getElementById("err-sellImages")?.classList.remove("visible");
+    });
 
     document.getElementById("sellAttachGpsBtn").addEventListener("click", () => {
-      requestGpsLocation((coords) => {
-        state.sellCoords = coords;
-        document.getElementById("sellGpsStatus").textContent = `GPS Attached (${coords.lat.toFixed(3)}, ${coords.lng.toFixed(3)})`;
-      });
+      const hintEl = document.getElementById("sellGpsHint");
+      if (hintEl) hintEl.textContent = "Requesting GPS permission...";
+      requestGpsLocation(
+        (coords) => {
+          state.sellCoords = coords;
+          const cityPart = coords.city ? ` · ${coords.city}` : "";
+          document.getElementById("sellGpsStatus").textContent = `GPS Attached (${coords.lat.toFixed(3)}, ${coords.lng.toFixed(3)})${cityPart}`;
+          if (coords.city) {
+            ensureCityOption(document.getElementById("sellLocation"), coords.city);
+            if (hintEl) hintEl.textContent = `Detected city: ${coords.city} (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`;
+          } else if (hintEl) {
+            hintEl.textContent = `Coordinates attached (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}). Please verify your city above.`;
+          }
+        },
+        (errMsg) => {
+          if (hintEl) hintEl.textContent = errMsg;
+        }
+      );
     });
 
     function updateSellAuthState() {
@@ -3821,7 +4882,7 @@
       }
     }
 
-    function startEditAd(p) {
+    async function startEditAd(p) {
       switchNav("sell");
       document.getElementById("editProductId").value = p.id;
       document.getElementById("sellFormHeading").textContent = I18N[state.lang].editAdTitle;
@@ -3835,13 +4896,34 @@
       document.getElementById("sellBrand").value = p.brand || "";
       document.getElementById("sellModel").value = p.model || "";
       document.getElementById("sellDescription").value = p.description || "";
-      document.getElementById("sellLocation").value = p.location || "Mumbai";
-      document.getElementById("sellPhone").value = p.contactPhone || "";
+      ensureCityOption(document.getElementById("sellLocation"), p.location || "Mumbai");
+      setContactPreference(p.allowCalls === false ? "chat_only" : "calls");
 
-      const imgWrap = document.getElementById("imageUrlInputs");
-      imgWrap.innerHTML = "";
-      const imgs = (p.images && p.images.length) ? p.images : [""];
-      imgs.forEach(u => addImageUrlRow(u));
+      document.getElementById("sellPhone").value = p.contactPhone || "";
+      if (state.firebaseReady && state.db && state.user) {
+        get(ref(state.db, `privateContacts/${p.id}`)).then(snap => {
+          if (snap.exists() && snap.val()?.phone) {
+            document.getElementById("sellPhone").value = snap.val().phone;
+          }
+        }).catch(() => {});
+      }
+
+      if (p.latitude != null && p.longitude != null) {
+        state.sellCoords = { lat: Number(p.latitude), lng: Number(p.longitude), city: p.location || "" };
+        document.getElementById("sellGpsStatus").textContent = `GPS Attached (${Number(p.latitude).toFixed(3)}, ${Number(p.longitude).toFixed(3)})`;
+      } else {
+        state.sellCoords = null;
+      }
+
+      state.sellImages = (Array.isArray(p.images) ? p.images : []).slice(0, MAX_PRODUCT_IMAGES).map((u, idx) => ({
+        id: "edit_" + idx + "_" + Date.now(),
+        url: u,
+        previewUrl: u,
+        progress: 100,
+        status: "done",
+        errorMsg: ""
+      }));
+      renderSellImagesGrid();
     }
 
     function resetSellForm() {
@@ -3850,10 +4932,19 @@
       document.getElementById("sellFormHeading").textContent = I18N[state.lang].postAdTitle;
       document.getElementById("submitAdText").textContent = I18N[state.lang].publishAd;
       document.getElementById("cancelEditAdBtn").classList.add("hidden");
-      document.getElementById("imageUrlInputs").innerHTML = "";
-      addImageUrlRow("");
+      state.sellImages.forEach(item => {
+        if (item.previewUrl && item.previewUrl.startsWith("blob:")) {
+          try { URL.revokeObjectURL(item.previewUrl); } catch {}
+        }
+      });
+      state.sellImages = [];
+      renderSellImagesGrid();
+      setUploadError("");
+      setContactPreference("calls");
       state.sellCoords = null;
       document.getElementById("sellGpsStatus").textContent = I18N[state.lang].attachGps;
+      const hintEl = document.getElementById("sellGpsHint");
+      if (hintEl) hintEl.textContent = "";
       clearFormErrors();
     }
 
@@ -3862,9 +4953,15 @@
     document.getElementById("sellProductForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       clearFormErrors();
+      setUploadError("");
       if (!requireAuth()) return;
       if (state.isBlocked) {
         showToast("Blocked accounts cannot publish ads.", "error");
+        return;
+      }
+
+      if (state.sellImages.some(img => img.status === "uploading")) {
+        showToast("Please wait until all photos finish uploading.", "warning");
         return;
       }
 
@@ -3884,8 +4981,9 @@
       const model = document.getElementById("sellModel").value.trim();
       const description = document.getElementById("sellDescription").value.trim();
       const location = document.getElementById("sellLocation").value;
-      const contactPhone = document.getElementById("sellPhone").value.trim();
-      const rawUrls = [...document.querySelectorAll(".sell-img-url")].map(i => i.value.trim()).filter(Boolean);
+      const allowCalls = document.getElementById("sellAllowCalls").value !== "false";
+      const contactPhoneRaw = document.getElementById("sellPhone").value.trim();
+      const rawUrls = state.sellImages.filter(i => i.status === "done" && isValidHttpsUrl(i.url)).map(i => i.url);
 
       let valid = true;
       if (title.length < 4) { setFieldErr("sellTitle", "Title must be at least 4 characters."); valid = false; }
@@ -3894,10 +4992,21 @@
       if (!price || price <= 0 || !Number.isFinite(price)) { setFieldErr("sellPrice", "Enter a valid positive price."); valid = false; }
       if (description.length < 15) { setFieldErr("sellDescription", "Description must be at least 15 characters."); valid = false; }
       if (!location) { setFieldErr("sellLocation", "Choose a location."); valid = false; }
-      const phoneDigits = contactPhone.replace(/\D/g, "");
-      if (phoneDigits.length < 8 || phoneDigits.length > 15) { setFieldErr("sellPhone", "Enter a valid 8-15 digit phone number."); valid = false; }
-      if (rawUrls.length === 0 || rawUrls.some(u => !isValidHttpsUrl(u))) {
-        setFieldErr("sellImages", "Provide at least 1 valid HTTPS image URL (https://...).");
+
+      let phoneCheck = { valid: true, normalized: "", masked: "" };
+      if (allowCalls) {
+        phoneCheck = validateIndianPhone(contactPhoneRaw);
+        if (!phoneCheck.valid) {
+          setFieldErr("sellPhone", "Enter a valid 10-digit Indian mobile number starting with 6-9 (e.g. +91 9876543210).");
+          valid = false;
+        }
+      } else if (contactPhoneRaw) {
+        const optionalCheck = validateIndianPhone(contactPhoneRaw);
+        if (optionalCheck.valid) phoneCheck = optionalCheck;
+      }
+
+      if (rawUrls.length === 0) {
+        setFieldErr("sellImages", "Upload at least 1 photo (or paste an HTTPS image URL).");
         valid = false;
       }
 
@@ -3921,7 +5030,7 @@
         }
       }
 
-      const cityMeta = INITIAL_CITIES.find(c => c.name === location);
+      const cityMeta = INITIAL_CITIES.find(c => c.name.toLowerCase() === location.toLowerCase());
       const lat = state.sellCoords ? state.sellCoords.lat : (cityMeta?.lat ?? null);
       const lng = state.sellCoords ? state.sellCoords.lng : (cityMeta?.lng ?? null);
 
@@ -3929,11 +5038,14 @@
       submitBtn.disabled = true;
 
       try {
+        let targetProductId = editId;
         if (editId) {
           const prev = state.productsMap[editId];
           const updates = {
             title, category, subcategory, price, condition, brand, model, description,
-            location, contactPhone, images: rawUrls, latitude: lat, longitude: lng,
+            location, allowCalls, maskedPhone: allowCalls ? phoneCheck.masked : "",
+            contactPhone: null,
+            images: rawUrls, latitude: lat, longitude: lng,
             updatedAt: Date.now()
           };
           // Price-drop tracking
@@ -3948,16 +5060,17 @@
             }).catch(() => {});
           }
           await update(ref(state.db, `products/${editId}`), updates);
-          showToast("Advertisement updated!", "success");
         } else {
           const newRef = push(ref(state.db, "products"));
+          targetProductId = newRef.key;
           const initialStatus = state.settings.autoApproveAds ? "approved" : "pending";
           await set(newRef, {
             sellerId: state.user.uid,
             sellerName: state.userProfile?.name || "Seller",
             sellerPremium: Boolean(state.userProfile?.premiumSeller),
             title, category, subcategory, price, condition, brand, model, description,
-            images: rawUrls, location, contactPhone, latitude: lat, longitude: lng,
+            images: rawUrls, location, allowCalls, maskedPhone: allowCalls ? phoneCheck.masked : "",
+            latitude: lat, longitude: lng,
             status: initialStatus,
             featured: false,
             urgent: false,
@@ -3965,11 +5078,20 @@
             createdAt: Date.now()
           });
           state.lastSubmitAt = Date.now();
-          showToast(
-            initialStatus === "approved" ? "Advertisement published live!" : "Ad submitted! Pending admin approval.",
-            "success"
-          );
         }
+
+        // Save contact number strictly under privateContacts/{productId} (never inside /products)
+        await set(ref(state.db, `privateContacts/${targetProductId}`), {
+          phone: allowCalls ? phoneCheck.normalized : "",
+          allowCalls,
+          sellerId: state.user.uid,
+          updatedAt: Date.now()
+        });
+
+        showToast(
+          editId ? "Advertisement updated!" : (state.settings.autoApproveAds ? "Advertisement published live!" : "Ad submitted! Pending admin approval."),
+          "success"
+        );
         resetSellForm();
         state.profileTab = "myads";
         switchNav("profile");
@@ -4005,6 +5127,7 @@
     async function deleteMyAd(productId) {
       if (!state.user) return;
       try {
+        await remove(ref(state.db, `privateContacts/${productId}`)).catch(() => {});
         await remove(ref(state.db, `products/${productId}`));
         showToast("Advertisement deleted.", "info");
         renderProfileView();
@@ -4305,15 +5428,16 @@
     }
 
     /* =========================================================
-       15. USER AUTHENTICATION (EMAIL + PHONE) & PROFILE
+       15. USER AUTHENTICATION (GOOGLE + PHONE OTP + EMAIL) & PROFILE
        ========================================================= */
     function requireAuth() {
       if (!state.firebaseReady) {
-        showToast("Please connect Firebase first.", "warning");
-        openFirebaseSetupModal();
+        initFirebase();
+        showToast("Please wait while connecting...", "warning");
         return false;
       }
       if (!state.user) {
+        closeProductDetail();
         openAuthPage();
         return false;
       }
@@ -4325,42 +5449,82 @@
       const rawMsg = err && err.message ? String(err.message) : "Authentication failed.";
       switch (code) {
         case "auth/weak-password":
-          return "Weak password (auth/weak-password): Password must be at least 6 characters.";
+          return "Password must be at least 6 characters.";
         case "auth/email-already-in-use":
-          return "Email already registered (auth/email-already-in-use): Please sign in instead.";
+          return "This email is already registered. Please switch to Login.";
         case "auth/operation-not-allowed":
-          return "Email/Password login is not enabled (auth/operation-not-allowed): Enable it in Firebase Console → Authentication → Sign-in method.";
+          return "This sign-in method is not enabled in Firebase Console → Authentication → Sign-in method.";
         case "auth/invalid-email":
-          return "Invalid email address (auth/invalid-email): Please enter a valid email.";
+          return "Please enter a valid email address.";
         case "auth/missing-password":
-          return "Password required (auth/missing-password): Please enter your password.";
+          return "Please enter your password.";
         case "auth/user-not-found":
         case "auth/wrong-password":
         case "auth/invalid-credential":
-          return `Incorrect email or password (${code}). Please check and try again.`;
+          return "Incorrect email or password. Please check and try again.";
         case "auth/user-disabled":
-          return "This account has been disabled (auth/user-disabled).";
+          return "This account has been disabled.";
         case "auth/too-many-requests":
-          return "Too many attempts (auth/too-many-requests): Please wait and try again later.";
+          return "Too many attempts. Please wait a few minutes and try again.";
         case "auth/network-request-failed":
-          return "Network error (auth/network-request-failed): Check your internet connection.";
-        case "auth/admin-restricted-operation":
-          return "Sign-up restricted (auth/admin-restricted-operation): Check Firebase Authentication settings.";
+          return "Network error. Please check your internet connection.";
+        case "auth/popup-closed-by-user":
+          return "Google sign-in popup was closed before finishing.";
+        case "auth/popup-blocked":
+          return "Popup was blocked. Redirecting to Google Sign-In...";
+        case "auth/invalid-phone-number":
+          return "Enter a valid 10-digit Indian mobile number (+91).";
+        case "auth/invalid-verification-code":
+          return "Invalid 6-digit OTP code. Please check and re-enter.";
+        case "auth/code-expired":
+          return "OTP expired. Tap Resend OTP for a new code.";
+        case "auth/captcha-check-failed":
+          return "Security verification failed. Ensure your domain or phone settings are configured in Firebase Console.";
+        case "auth/operation-not-supported-in-this-environment":
+          return "Google/Phone redirect requires HTTPS hosting (Android file:// WebView should use Email login or test on hosted HTTPS).";
         default:
-          return code ? `[${code}] ${rawMsg}` : rawMsg;
+          return code ? `${rawMsg} (${code})` : rawMsg;
       }
     }
 
     const appShellEl = document.getElementById("appShell");
     const authPageEl = document.getElementById("authPage");
+    const authPageNameEl = document.getElementById("authPageName");
     const authPageEmailEl = document.getElementById("authPageEmail");
     const authPagePasswordEl = document.getElementById("authPagePassword");
     const authPageErrorEl = document.getElementById("authPageError");
-    const authPageLoginBtn = document.getElementById("authPageLoginBtn");
-    const authPageRegisterBtn = document.getElementById("authPageRegisterBtn");
+    const authPageSuccessEl = document.getElementById("authPageSuccess");
+    const authSubmitBtn = document.getElementById("authSubmitBtn");
+    const authTabLoginBtn = document.getElementById("authTabLogin");
+    const authTabSignupBtn = document.getElementById("authTabSignup");
+    const authNameGroupEl = document.getElementById("authNameGroup");
+    const authForgotRowEl = document.getElementById("authForgotRow");
+    const forgotPasswordBtn = document.getElementById("forgotPasswordBtn");
+    const toggleAuthPasswordBtn = document.getElementById("toggleAuthPasswordBtn");
+    const googleSignInBtn = document.getElementById("googleSignInBtn");
+    const phoneAuthToggleBtn = document.getElementById("phoneAuthToggleBtn");
+    const phoneAuthPanelEl = document.getElementById("phoneAuthPanel");
+    const phoneStepNumberEl = document.getElementById("phoneStepNumber");
+    const phoneStepOtpEl = document.getElementById("phoneStepOtp");
+    const authPhoneInputEl = document.getElementById("authPhoneInput");
+    const sendOtpBtn = document.getElementById("sendOtpBtn");
+    const verifyOtpBtn = document.getElementById("verifyOtpBtn");
+    const resendOtpBtn = document.getElementById("resendOtpBtn");
+    const changePhoneBtn = document.getElementById("changePhoneBtn");
+    const otpBoxInputs = Array.from(document.querySelectorAll("#otpBoxes .otp-box"));
     const authBackBtn = document.getElementById("authBackBtn");
 
+    let authMode = "login"; // "login" | "signup"
+    let phoneConfirmationResult = null;
+    let recaptchaVerifierInstance = null;
+    let otpResendTimerId = null;
+    let otpCooldownSec = 0;
+
     function setAuthPageError(msg) {
+      if (authPageSuccessEl) {
+        authPageSuccessEl.textContent = "";
+        authPageSuccessEl.classList.remove("visible");
+      }
       if (!authPageErrorEl) return;
       if (!msg) {
         authPageErrorEl.textContent = "";
@@ -4369,6 +5533,39 @@
       }
       authPageErrorEl.textContent = msg;
       authPageErrorEl.classList.add("visible");
+    }
+
+    function setAuthPageSuccess(msg) {
+      setAuthPageError("");
+      if (!authPageSuccessEl) return;
+      if (!msg) {
+        authPageSuccessEl.textContent = "";
+        authPageSuccessEl.classList.remove("visible");
+        return;
+      }
+      authPageSuccessEl.textContent = msg;
+      authPageSuccessEl.classList.add("visible");
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode === "signup" ? "signup" : "login";
+      setAuthPageError("");
+      if (authTabLoginBtn) {
+        authTabLoginBtn.classList.toggle("active", authMode === "login");
+        authTabLoginBtn.setAttribute("aria-selected", authMode === "login" ? "true" : "false");
+      }
+      if (authTabSignupBtn) {
+        authTabSignupBtn.classList.toggle("active", authMode === "signup");
+        authTabSignupBtn.setAttribute("aria-selected", authMode === "signup" ? "true" : "false");
+      }
+      if (authNameGroupEl) authNameGroupEl.classList.toggle("hidden", authMode !== "signup");
+      if (authForgotRowEl) authForgotRowEl.classList.toggle("hidden", authMode !== "login");
+      if (authPagePasswordEl) {
+        authPagePasswordEl.setAttribute("autocomplete", authMode === "signup" ? "new-password" : "current-password");
+      }
+      if (authSubmitBtn) {
+        authSubmitBtn.textContent = authMode === "signup" ? "Create Account" : "Login";
+      }
     }
 
     function openAuthPage() {
@@ -4391,7 +5588,238 @@
       setAuthPageError("");
     }
 
-    async function submitEmailAuth(action) {
+    function stopOtpResendTimer() {
+      if (otpResendTimerId) {
+        clearInterval(otpResendTimerId);
+        otpResendTimerId = null;
+      }
+    }
+
+    function startOtpResendTimer(seconds = 30) {
+      stopOtpResendTimer();
+      otpCooldownSec = seconds;
+      if (resendOtpBtn) {
+        resendOtpBtn.disabled = true;
+        resendOtpBtn.textContent = `Resend OTP in ${otpCooldownSec}s`;
+      }
+      otpResendTimerId = setInterval(() => {
+        otpCooldownSec -= 1;
+        if (otpCooldownSec <= 0) {
+          stopOtpResendTimer();
+          if (resendOtpBtn) {
+            resendOtpBtn.disabled = false;
+            resendOtpBtn.textContent = "Resend OTP";
+          }
+        } else if (resendOtpBtn) {
+          resendOtpBtn.textContent = `Resend OTP in ${otpCooldownSec}s`;
+        }
+      }, 1000);
+    }
+
+    function resetOtpBoxes() {
+      otpBoxInputs.forEach(b => { b.value = ""; });
+    }
+
+    function getOtpCode() {
+      return otpBoxInputs.map(b => (b.value || "").trim()).join("");
+    }
+
+    otpBoxInputs.forEach((box, idx) => {
+      box.addEventListener("input", () => {
+        const clean = box.value.replace(/\D/g, "");
+        if (clean.length > 1) {
+          clean.split("").slice(0, 6).forEach((ch, offset) => {
+            if (otpBoxInputs[idx + offset]) otpBoxInputs[idx + offset].value = ch;
+          });
+          const nextFocus = otpBoxInputs[Math.min(5, idx + clean.length)];
+          if (nextFocus) nextFocus.focus();
+          return;
+        }
+        box.value = clean;
+        if (clean && idx < otpBoxInputs.length - 1) {
+          otpBoxInputs[idx + 1].focus();
+        }
+      });
+      box.addEventListener("keydown", (e) => {
+        if (e.key === "Backspace" && !box.value && idx > 0) {
+          otpBoxInputs[idx - 1].focus();
+        }
+      });
+    });
+
+    if (authTabLoginBtn) authTabLoginBtn.addEventListener("click", () => setAuthMode("login"));
+    if (authTabSignupBtn) authTabSignupBtn.addEventListener("click", () => setAuthMode("signup"));
+
+    if (toggleAuthPasswordBtn && authPagePasswordEl) {
+      toggleAuthPasswordBtn.addEventListener("click", () => {
+        const isPass = authPagePasswordEl.type === "password";
+        authPagePasswordEl.type = isPass ? "text" : "password";
+        const icon = document.getElementById("authEyeIcon");
+        if (icon) icon.className = isPass ? "fa-regular fa-eye-slash" : "fa-regular fa-eye";
+        toggleAuthPasswordBtn.setAttribute("aria-label", isPass ? "Hide password" : "Show password");
+      });
+    }
+
+    if (forgotPasswordBtn) {
+      forgotPasswordBtn.addEventListener("click", async () => {
+        setAuthPageError("");
+        if (!state.firebaseReady || !state.auth) {
+          setAuthPageError("Firebase is still connecting. Please wait a moment.");
+          return;
+        }
+        const email = (authPageEmailEl ? authPageEmailEl.value : "").trim();
+        if (!email) {
+          setAuthPageError("Enter your email address above, then tap Forgot Password.");
+          return;
+        }
+        forgotPasswordBtn.disabled = true;
+        forgotPasswordBtn.textContent = "Sending...";
+        try {
+          await sendPasswordResetEmail(state.auth, email);
+          setAuthPageSuccess(`Password reset email sent to ${email}. Check your inbox (and spam folder).`);
+        } catch (err) {
+          setAuthPageError(formatFirebaseAuthError(err));
+        } finally {
+          forgotPasswordBtn.disabled = false;
+          forgotPasswordBtn.textContent = "Forgot Password?";
+        }
+      });
+    }
+
+    if (googleSignInBtn) {
+      googleSignInBtn.addEventListener("click", async () => {
+        setAuthPageError("");
+        if (!state.firebaseReady || !state.auth) {
+          setAuthPageError("Firebase is not initialized yet. Please wait.");
+          return;
+        }
+        const textEl = document.getElementById("googleSignInText");
+        googleSignInBtn.disabled = true;
+        if (textEl) textEl.textContent = "Connecting to Google...";
+        try {
+          const provider = new window.firebase.auth.GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: "select_account" });
+          const cred = await state.auth.signInWithPopup(provider);
+          if (cred && cred.user) {
+            await syncCurrentUserProfile(cred.user);
+          }
+          showToast("Signed in with Google!", "success");
+          closeAuthPage();
+        } catch (err) {
+          const code = err && err.code ? err.code : "";
+          if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+            try {
+              const provider = new window.firebase.auth.GoogleAuthProvider();
+              await state.auth.signInWithRedirect(provider);
+              return;
+            } catch (redirErr) {
+              setAuthPageError(formatFirebaseAuthError(redirErr));
+            }
+          } else {
+            setAuthPageError(formatFirebaseAuthError(err));
+          }
+        } finally {
+          googleSignInBtn.disabled = false;
+          if (textEl) textEl.textContent = "Continue with Google";
+        }
+      });
+    }
+
+    if (phoneAuthToggleBtn && phoneAuthPanelEl) {
+      phoneAuthToggleBtn.addEventListener("click", () => {
+        setAuthPageError("");
+        phoneAuthPanelEl.classList.toggle("hidden");
+      });
+    }
+
+    if (changePhoneBtn) {
+      changePhoneBtn.addEventListener("click", () => {
+        stopOtpResendTimer();
+        resetOtpBoxes();
+        phoneStepOtpEl.classList.add("hidden");
+        phoneStepNumberEl.classList.remove("hidden");
+      });
+    }
+
+    async function requestPhoneOtp() {
+      setAuthPageError("");
+      if (!state.firebaseReady || !state.auth) {
+        setAuthPageError("Firebase is not initialized yet.");
+        return;
+      }
+      const rawDigits = (authPhoneInputEl ? authPhoneInputEl.value : "").replace(/\D/g, "");
+      const phoneCheck = validateIndianPhone(rawDigits);
+      if (!phoneCheck.valid) {
+        setAuthPageError("Enter a valid 10-digit Indian mobile number starting with 6-9.");
+        return;
+      }
+      const sendTextEl = document.getElementById("sendOtpText");
+      if (sendOtpBtn) sendOtpBtn.disabled = true;
+      if (resendOtpBtn) resendOtpBtn.disabled = true;
+      if (sendTextEl) sendTextEl.textContent = "Sending OTP...";
+
+      try {
+        if (!recaptchaVerifierInstance) {
+          recaptchaVerifierInstance = new window.firebase.auth.RecaptchaVerifier("recaptcha-container", {
+            size: "invisible"
+          });
+        }
+        phoneConfirmationResult = await state.auth.signInWithPhoneNumber(phoneCheck.normalized, recaptchaVerifierInstance);
+        document.getElementById("otpSentToLabel").textContent = `Sent to ${phoneCheck.normalized}`;
+        phoneStepNumberEl.classList.add("hidden");
+        phoneStepOtpEl.classList.remove("hidden");
+        resetOtpBoxes();
+        if (otpBoxInputs[0]) otpBoxInputs[0].focus();
+        startOtpResendTimer(30);
+        setAuthPageSuccess(`OTP sent to ${phoneCheck.normalized}`);
+      } catch (err) {
+        if (recaptchaVerifierInstance && typeof recaptchaVerifierInstance.clear === "function") {
+          try { recaptchaVerifierInstance.clear(); } catch {}
+          recaptchaVerifierInstance = null;
+        }
+        setAuthPageError(formatFirebaseAuthError(err));
+      } finally {
+        if (sendOtpBtn) sendOtpBtn.disabled = false;
+        if (sendTextEl) sendTextEl.textContent = "Send OTP";
+      }
+    }
+
+    if (sendOtpBtn) sendOtpBtn.addEventListener("click", requestPhoneOtp);
+    if (resendOtpBtn) resendOtpBtn.addEventListener("click", requestPhoneOtp);
+
+    if (verifyOtpBtn) {
+      verifyOtpBtn.addEventListener("click", async () => {
+        setAuthPageError("");
+        const code = getOtpCode();
+        if (code.length !== 6) {
+          setAuthPageError("Please enter the complete 6-digit OTP.");
+          return;
+        }
+        if (!phoneConfirmationResult) {
+          setAuthPageError("Please request an OTP first.");
+          return;
+        }
+        const verifyTextEl = document.getElementById("verifyOtpText");
+        verifyOtpBtn.disabled = true;
+        if (verifyTextEl) verifyTextEl.textContent = "Verifying...";
+        try {
+          const cred = await phoneConfirmationResult.confirm(code);
+          if (cred && cred.user) {
+            await syncCurrentUserProfile(cred.user);
+          }
+          stopOtpResendTimer();
+          showToast("Phone verified! Welcome to ReStore.", "success");
+          closeAuthPage();
+        } catch (err) {
+          setAuthPageError(formatFirebaseAuthError(err));
+        } finally {
+          verifyOtpBtn.disabled = false;
+          if (verifyTextEl) verifyTextEl.textContent = "Verify OTP & Continue";
+        }
+      });
+    }
+
+    async function submitEmailAuth() {
       setAuthPageError("");
       if (!state.firebaseReady || !state.auth) {
         setAuthPageError("Firebase is not initialized yet. Please wait or check connection.");
@@ -4399,23 +5827,31 @@
       }
       const email = (authPageEmailEl ? authPageEmailEl.value : "").trim();
       const pass = authPagePasswordEl ? authPagePasswordEl.value : "";
+      const fullName = (authPageNameEl ? authPageNameEl.value : "").trim();
+
+      if (authMode === "signup" && fullName.length < 2) {
+        setAuthPageError("Please enter your full name (at least 2 characters).");
+        return;
+      }
       if (!email || !pass) {
         setAuthPageError("Please enter both email address and password.");
         return;
       }
+      if (authMode === "signup" && pass.length < 6) {
+        setAuthPageError("Password must be at least 6 characters.");
+        return;
+      }
 
-      authPageLoginBtn.disabled = true;
-      authPageRegisterBtn.disabled = true;
-      authPageLoginBtn.textContent = action === "login" ? "Logging in..." : "Login";
-      authPageRegisterBtn.textContent = action === "register" ? "Registering..." : "Register";
+      authSubmitBtn.disabled = true;
+      authSubmitBtn.textContent = authMode === "signup" ? "Creating Account..." : "Logging in...";
 
       try {
-        if (action === "register") {
+        if (authMode === "signup") {
           const cred = await createUserWithEmailAndPassword(state.auth, email, pass);
-          const derivedName = email.split("@")[0] || "ReStore User";
-          await updateProfile(cred.user, { displayName: derivedName }).catch(() => {});
+          const cleanName = fullName || email.split("@")[0] || "ReStore User";
+          await updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
           await set(ref(state.db, `users/${cred.user.uid}`), {
-            name: derivedName,
+            name: cleanName,
             email,
             phone: "",
             photoURL: "",
@@ -4433,22 +5869,19 @@
       } catch (err) {
         setAuthPageError(formatFirebaseAuthError(err));
       } finally {
-        authPageLoginBtn.disabled = false;
-        authPageRegisterBtn.disabled = false;
-        authPageLoginBtn.textContent = "Login";
-        authPageRegisterBtn.textContent = "Register";
+        authSubmitBtn.disabled = false;
+        authSubmitBtn.textContent = authMode === "signup" ? "Create Account" : "Login";
       }
     }
 
     if (authBackBtn) authBackBtn.addEventListener("click", closeAuthPage);
-    if (authPageLoginBtn) authPageLoginBtn.addEventListener("click", () => submitEmailAuth("login"));
-    if (authPageRegisterBtn) authPageRegisterBtn.addEventListener("click", () => submitEmailAuth("register"));
-    [authPageEmailEl, authPagePasswordEl].forEach((inp) => {
+    if (authSubmitBtn) authSubmitBtn.addEventListener("click", submitEmailAuth);
+    [authPageNameEl, authPageEmailEl, authPagePasswordEl].forEach((inp) => {
       if (inp) {
         inp.addEventListener("keydown", (e) => {
           if (e.key === "Enter") {
             e.preventDefault();
-            submitEmailAuth("login");
+            submitEmailAuth();
           }
         });
       }
@@ -4554,10 +5987,6 @@
       if (state.profileTab === "menu") {
         tabBody = `
           <div class="menu-list">
-            <button class="menu-row" id="menuFirebaseBtn" type="button">
-              <div class="menu-row-left"><div class="menu-icon"><i class="fa-solid fa-database"></i></div><span>Firebase Connection Settings</span></div>
-              <i class="fa-solid fa-chevron-right" style="color:var(--text-secondary)"></i>
-            </button>
             <button class="menu-row" id="menuLangBtn" type="button">
               <div class="menu-row-left"><div class="menu-icon"><i class="fa-solid fa-language"></i></div><span>Language: ${state.lang === "hi" ? "हिन्दी (Hindi)" : "English"}</span></div>
               <i class="fa-solid fa-chevron-right" style="color:var(--text-secondary)"></i>
@@ -4566,10 +5995,6 @@
               <div class="menu-row-left"><div class="menu-icon"><i class="fa-solid fa-circle-half-stroke"></i></div><span>Appearance: ${state.theme === "dark" ? "Dark Mode" : "Light Mode"}</span></div>
               <i class="fa-solid fa-chevron-right" style="color:var(--text-secondary)"></i>
             </button>
-            <a class="menu-row" href="admin.html">
-              <div class="menu-row-left"><div class="menu-icon"><i class="fa-solid fa-shield-halved"></i></div><span>Admin Panel (admin.html)</span></div>
-              <i class="fa-solid fa-arrow-up-right-from-square" style="color:var(--text-secondary)"></i>
-            </a>
           </div>
           ${state.settings.supportEmail || state.settings.supportPhone ? `
             <div class="form-card">
@@ -4648,7 +6073,6 @@
           showToast("Logged out safely.", "info");
         });
       }
-      if (document.getElementById("menuFirebaseBtn")) document.getElementById("menuFirebaseBtn").addEventListener("click", openFirebaseSetupModal);
       if (document.getElementById("menuLangBtn")) document.getElementById("menuLangBtn").addEventListener("click", () => document.getElementById("langToggleBtn").click());
       if (document.getElementById("menuThemeBtn")) document.getElementById("menuThemeBtn").addEventListener("click", () => document.getElementById("themeToggleBtn").click());
       if (document.getElementById("emptyPostAdBtn")) document.getElementById("emptyPostAdBtn").addEventListener("click", () => switchNav("sell"));
@@ -4683,17 +6107,17 @@
     window.addEventListener("touchend", () => {
       if (ptrEl.classList.contains("active")) {
         setTimeout(() => ptrEl.classList.remove("active"), 700);
-        initFirebase();
+        refreshMarketplaceData();
       }
       touchStartY = 0;
     });
 
     document.getElementById("refreshBtn").addEventListener("click", () => {
       showToast("Refreshing listings...", "info");
-      initFirebase();
+      refreshMarketplaceData();
     });
 
-    window.addEventListener("online", () => { renderStatusBanner(); initFirebase(); });
+    window.addEventListener("online", () => { renderStatusBanner(); refreshMarketplaceData(); });
     window.addEventListener("offline", () => renderStatusBanner());
 
     /* =========================================================

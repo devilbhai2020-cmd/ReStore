@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">ReStore</string>
+    <!-- Firebase Web Client ID (*.apps.googleusercontent.com) for Credential Manager Google Sign-In -->
+    <string name="google_web_client_id" translatable="false">663356530655-ahksbcf18msgt8d6s7f2q0cr5m9eu84p.apps.googleusercontent.com</string>
 </resources>

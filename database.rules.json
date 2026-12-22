@@ -122,8 +122,9 @@
 
     "chats": {
       "$chatId": {
-        ".read": "auth != null && (data.child('participants').child(auth.uid).val() === true || root.child('admins').child(auth.uid).exists())",
-        ".write": "auth != null && ((!data.exists() && newData.child('participants').child(auth.uid).val() === true) || (data.exists() && data.child('participants').child(auth.uid).val() === true))"
+        ".read": "auth != null && (data.child('participants').child(auth.uid).val() === true || (!data.exists() && $chatId.contains(auth.uid)) || (root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false))",
+        ".write": "auth != null && ((!data.exists() && newData.child('participants').child(auth.uid).val() === true) || (data.exists() && data.child('participants').child(auth.uid).val() === true))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['productId', 'participants']) && newData.child('participants').hasChildren())"
       }
     },
 

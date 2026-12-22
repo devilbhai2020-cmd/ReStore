@@ -620,7 +620,6 @@
       }
       const initializeApp = (cfg) => window.firebase.initializeApp(cfg);
       const getApps = () => window.firebase.apps || [];
-      const deleteApp = (app) => app.delete();
       const getAuth = (app) => app.auth();
       const signInWithEmailAndPassword = (auth, email, pass) => auth.signInWithEmailAndPassword(email, pass);
       const signOut = (auth) => auth.signOut();
@@ -638,7 +637,7 @@
         return () => q.off("value", listener);
       };
 
-    const FIREBASE_CONFIG = Object.freeze({
+    const firebaseConfig = Object.freeze({
       apiKey: "AIzaSyDmtl3rH-GcMPDy35u_7HCB6q5gp2bkTUs",
       authDomain: "restore-7092.firebaseapp.com",
       databaseURL: "https://restore-7092-default-rtdb.asia-southeast1.firebasedatabase.app",
@@ -647,6 +646,7 @@
       messagingSenderId: "663356530655",
       appId: "1:663356530655:web:91fa28221aaa7d2ad6ee6a"
     });
+    const FIREBASE_CONFIG = firebaseConfig;
 
     const STORAGE_KEYS = {
       THEME: "rebuy_admin_theme"
@@ -875,10 +875,17 @@
       try {
         if (!state.app) {
           const existing = getApps();
-          state.app = existing.length > 0 ? existing[0] : initializeApp(FIREBASE_CONFIG);
+          state.app = existing.length > 0 ? existing[0] : initializeApp(firebaseConfig);
           state.auth = getAuth(state.app);
           state.db = getDatabase(state.app);
           state.firebaseReady = true;
+          try {
+            if (window.firebase?.auth?.Auth?.Persistence?.LOCAL && typeof state.auth.setPersistence === "function") {
+              state.auth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
+            }
+          } catch {}
+        } else if (state.db) {
+          try { state.db.goOnline(); } catch {}
         }
 
         if (!state.firebaseConnected && navigator.onLine) {
@@ -922,6 +929,7 @@
           });
         }
       } catch (err) {
+        state.app = null;
         state.firebaseReady = false;
         state.firebaseConnected = false;
         setAdminConnectionStatus("error", `Firebase init failed: ${err.message}`);

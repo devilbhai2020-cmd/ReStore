@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "663356530655",
+    "firebase_url": "https://restore-7092-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "restore-7092",
+    "storage_bucket": "restore-7092.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:663356530655:android:8466c0d524a41a5bd6ee6a",
+        "android_client_info": {
+          "package_name": "com.aistudio.rebuy.kxmpzq"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "663356530655-dq0dbne3b4sujb23m59i2r5jr94sd48e.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.rebuy.kxmpzq",
+            "certificate_hash": "24638382997d9a0cec7ad290bedd4b6027813d2d"
+          }
+        },
+        {
+          "client_id": "663356530655-ahksbcf18msgt8d6s7f2q0cr5m9eu84p.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDZJ3MUPKNCfdnxmaVgYQgmRPCunvPQJjk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "663356530655-ahksbcf18msgt8d6s7f2q0cr5m9eu84p.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

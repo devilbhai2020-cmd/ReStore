@@ -1790,6 +1790,28 @@
       margin-top: 4px;
       text-align: right;
     }
+    .msg-offer-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 5px;
+      background: rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+    }
+    .msg-bubble.theirs .msg-offer-pill {
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+    }
+    .offer-chip-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
 
     /* Toast */
     .toast-stack {
@@ -2328,7 +2350,6 @@
       }
       const initializeApp = (cfg) => window.firebase.initializeApp(cfg);
       const getApps = () => window.firebase.apps || [];
-      const deleteApp = (app) => app.delete();
       const getAuth = (app) => app.auth();
       const createUserWithEmailAndPassword = (auth, email, pass) => auth.createUserWithEmailAndPassword(email, pass);
       const signInWithEmailAndPassword = (auth, email, pass) => auth.signInWithEmailAndPassword(email, pass);
@@ -2362,7 +2383,7 @@
     const CLOUDINARY_UPLOAD_PRESET = "restore_unsigned";
     const MAX_PRODUCT_IMAGES = 5;
 
-    const FIREBASE_CONFIG = Object.freeze({
+    const firebaseConfig = Object.freeze({
       apiKey: "AIzaSyDmtl3rH-GcMPDy35u_7HCB6q5gp2bkTUs",
       authDomain: "restore-7092.firebaseapp.com",
       databaseURL: "https://restore-7092-default-rtdb.asia-southeast1.firebasedatabase.app",
@@ -2371,6 +2392,7 @@
       messagingSenderId: "663356530655",
       appId: "1:663356530655:web:91fa28221aaa7d2ad6ee6a"
     });
+    const FIREBASE_CONFIG = firebaseConfig;
 
     const LOADING_TIMEOUT_MS = 10000;
 
@@ -2590,9 +2612,11 @@
         onlyLast24h: false
       },
       sellCoords: null,
+      sellGpsPendingCallback: null,
       sellImages: [],
       lastSubmitAt: 0,
       firebaseInitialized: false,
+      firebaseInitPromise: null,
       authUnsub: null,
       connUnsub: null,
       publicListeners: [],
@@ -2661,17 +2685,51 @@
       selectEl.value = clean;
     }
 
+    async function fetchJsonWithTimeout(url, timeoutMs = 5000) {
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+      try {
+        const res = await fetch(url, {
+          headers: { Accept: "application/json" },
+          signal: controller ? controller.signal : undefined
+        });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch {
+        return null;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+
     async function reverseGeocodeCity(lat, lng) {
       try {
         const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&accept-language=en`;
-        const res = await fetch(url, { headers: { Accept: "application/json" } });
-        if (!res.ok) return "";
-        const data = await res.json();
+        const data = await fetchJsonWithTimeout(url, 5000);
         const addr = data && data.address ? data.address : {};
         return String(addr.city || addr.town || addr.village || addr.municipality || addr.state_district || addr.county || addr.state || "").trim();
       } catch {
         return "";
       }
+    }
+
+    async function forwardGeocodeCity(cityName) {
+      const clean = String(cityName || "").trim();
+      if (!clean || clean === "All Cities") return null;
+      const known = INITIAL_CITIES.find(c => c.name.toLowerCase() === clean.toLowerCase() && c.lat != null);
+      if (known) return { lat: known.lat, lng: known.lng, city: known.name };
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(clean + ", India")}&limit=1&accept-language=en`;
+        const arr = await fetchJsonWithTimeout(url, 5000);
+        if (Array.isArray(arr) && arr.length > 0) {
+          const lat = Number(arr[0].lat);
+          const lng = Number(arr[0].lon);
+          if (Number.isFinite(lat) && Number.isFinite(lng)) {
+            return { lat, lng, city: clean };
+          }
+        }
+      } catch {}
+      return null;
     }
 
     function compressImageFile(file, maxDim = 1200, quality = 0.7) {
@@ -2782,13 +2840,35 @@
       return new Date(Number(ts)).toLocaleDateString();
     }
 
+    function hasValidCoords(item) {
+      if (!item) return false;
+      const rawLat = item.latitude !== undefined ? item.latitude : item.lat;
+      const rawLng = item.longitude !== undefined ? item.longitude : item.lng;
+      if (rawLat === null || rawLat === undefined || rawLat === "" || rawLng === null || rawLng === undefined || rawLng === "") {
+        return false;
+      }
+      const nLat = Number(rawLat);
+      const nLng = Number(rawLng);
+      return Number.isFinite(nLat) && Number.isFinite(nLng) && (nLat !== 0 || nLng !== 0);
+    }
+
     function haversineKm(lat1, lon1, lat2, lon2) {
-      if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return null;
+      if (
+        lat1 === null || lat1 === undefined || lat1 === "" ||
+        lon1 === null || lon1 === undefined || lon1 === "" ||
+        lat2 === null || lat2 === undefined || lat2 === "" ||
+        lon2 === null || lon2 === undefined || lon2 === ""
+      ) return null;
+      const nLat1 = Number(lat1);
+      const nLon1 = Number(lon1);
+      const nLat2 = Number(lat2);
+      const nLon2 = Number(lon2);
+      if (![nLat1, nLon1, nLat2, nLon2].every(Number.isFinite)) return null;
       const toRad = d => (d * Math.PI) / 180;
       const R = 6371;
-      const dLat = toRad(lat2 - lat1);
-      const dLon = toRad(lon2 - lon1);
-      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      const dLat = toRad(nLat2 - nLat1);
+      const dLon = toRad(nLon2 - nLon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(nLat1)) * Math.cos(toRad(nLat2)) * Math.sin(dLon / 2) ** 2;
       return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
     }
 
@@ -3040,6 +3120,9 @@
         refreshMarketplaceData();
         return;
       }
+      if (state.firebaseInitPromise) {
+        return state.firebaseInitPromise;
+      }
 
       if (!state.splashTimeoutId) {
         state.splashTimeoutId = setTimeout(() => hideSplashScreen(), 3500);
@@ -3054,9 +3137,10 @@
         renderHomeFeeds();
       }
 
+      state.firebaseInitPromise = (async () => {
       try {
         const existingApps = getApps();
-        state.app = existingApps.length > 0 ? existingApps[0] : initializeApp(FIREBASE_CONFIG);
+        state.app = existingApps.length > 0 ? existingApps[0] : initializeApp(firebaseConfig);
         state.auth = getAuth(state.app);
         state.db = getDatabase(state.app);
         state.firebaseReady = true;
@@ -3083,6 +3167,7 @@
             }
           }).catch((err) => {
             if (err && err.code && err.code !== "auth/no-auth-event") {
+              openAuthPage();
               setAuthPageError(formatFirebaseAuthError(err));
             }
           });
@@ -3149,13 +3234,18 @@
         console.error(err);
         hideSplashScreen();
         state.firebaseReady = false;
+        state.firebaseInitialized = false;
         state.firebaseConnected = false;
         state.loadingProducts = false;
         state.connectionError = err && err.message ? err.message : "Unable to initialize Firebase.";
         clearLoadingTimeout();
         renderStatusBanner();
         renderAllViews();
+      } finally {
+        state.firebaseInitPromise = null;
       }
+      })();
+      return state.firebaseInitPromise;
     }
 
     function refreshMarketplaceData() {
@@ -3163,6 +3253,7 @@
         initFirebase();
         return;
       }
+      try { state.db.goOnline(); } catch {}
       state.connectionError = "";
       state.connectionTimedOut = false;
       detachPublicListeners();
@@ -3170,37 +3261,58 @@
       renderStatusBanner();
     }
 
-    async function syncCurrentUserProfile(user) {
-      try {
-        const userRef = ref(state.db, `users/${user.uid}`);
-        const snap = await get(userRef);
-        if (snap.exists()) {
-          state.userProfile = snap.val();
-          if (state.userProfile.blocked) {
-            state.isBlocked = true;
-            showToast("Your account has been suspended by an administrator.", "error");
-            await signOut(state.auth);
-            return;
+    const profileSyncPromises = {};
+
+    function syncCurrentUserProfile(user) {
+      if (!user || !user.uid || !state.db) return Promise.resolve();
+      if (profileSyncPromises[user.uid]) return profileSyncPromises[user.uid];
+
+      const task = (async () => {
+        try {
+          const userRef = ref(state.db, `users/${user.uid}`);
+          const snap = await get(userRef);
+          if (snap.exists()) {
+            state.userProfile = snap.val();
+            if (state.userProfile.blocked) {
+              state.isBlocked = true;
+              showToast("Your account has been suspended by an administrator.", "error");
+              try { window.AndroidBridge?.clearGoogleCredentialState?.(); } catch {}
+              await signOut(state.auth);
+              return;
+            }
+            const profilePatches = {};
+            if (user.displayName && !state.userProfile.name) profilePatches.name = user.displayName;
+            if (user.email && !state.userProfile.email) profilePatches.email = user.email;
+            if (user.photoURL && !state.userProfile.photoURL) profilePatches.photoURL = user.photoURL;
+            if (Object.keys(profilePatches).length > 0) {
+              await update(userRef, profilePatches).catch(() => {});
+              state.userProfile = { ...state.userProfile, ...profilePatches };
+            }
+          } else {
+            const newProfile = {
+              name: user.displayName || (user.email ? user.email.split("@")[0] : "ReStore User"),
+              email: user.email || "",
+              phone: user.phoneNumber || "",
+              photoURL: user.photoURL || "",
+              city: state.selectedCity !== "All Cities" ? state.selectedCity : "Mumbai",
+              blocked: false,
+              premiumSeller: false,
+              createdAt: Date.now()
+            };
+            await set(userRef, newProfile);
+            state.userProfile = newProfile;
           }
-        } else {
-          const newProfile = {
-            name: user.displayName || (user.email ? user.email.split("@")[0] : "ReStore User"),
-            email: user.email || "",
-            phone: user.phoneNumber || "",
-            photoURL: user.photoURL || "",
-            city: state.selectedCity !== "All Cities" ? state.selectedCity : "Mumbai",
-            blocked: false,
-            premiumSeller: false,
-            createdAt: Date.now()
-          };
-          await set(userRef, newProfile);
-          state.userProfile = newProfile;
+        } catch (err) {
+          if (err && err.code === "PERMISSION_DENIED") {
+            showToast("Access restricted by database security rules.", "error");
+          }
+        } finally {
+          delete profileSyncPromises[user.uid];
         }
-      } catch (err) {
-        if (err.code === "PERMISSION_DENIED") {
-          showToast("Access restricted by database security rules.", "error");
-        }
-      }
+      })();
+
+      profileSyncPromises[user.uid] = task;
+      return task;
     }
 
     function attachPublicListeners() {
@@ -3316,6 +3428,7 @@
           state.userProfile = snap.val();
           if (state.userProfile.blocked) {
             state.isBlocked = true;
+            try { window.AndroidBridge?.clearGoogleCredentialState?.(); } catch {}
             signOut(state.auth);
             showToast("Account blocked by moderator.", "error");
           }
@@ -3420,7 +3533,10 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
 
       if (target === "search") renderSearchResults();
-      if (target === "sell") updateSellAuthState();
+      if (target === "sell") {
+        updateSellAuthState();
+        triggerSellScreenLocationCheck();
+      }
       if (target === "notifications") renderNotificationsView();
       if (target === "profile") renderProfileView();
     }
@@ -3598,7 +3714,7 @@
       const img = (p.images && p.images.length) ? safeImgUrl(p.images[0]) : FALLBACK_SVG;
       const isFav = Boolean(state.wishlist && state.wishlist[p.id]);
       const coords = getActiveCoords();
-      const dist = coords && p.latitude != null && p.longitude != null
+      const dist = coords && hasValidCoords(p)
         ? haversineKm(coords.lat, coords.lng, Number(p.latitude), Number(p.longitude))
         : null;
       const hasPriceDrop = p.previousPrice && Number(p.previousPrice) > Number(p.price);
@@ -3676,8 +3792,8 @@
       const coords = getActiveCoords();
       const nearby = [...approved].sort((a, b) => {
         if (!coords) return (b.createdAt || 0) - (a.createdAt || 0);
-        const dA = a.latitude != null ? haversineKm(coords.lat, coords.lng, a.latitude, a.longitude) : 99999;
-        const dB = b.latitude != null ? haversineKm(coords.lat, coords.lng, b.latitude, b.longitude) : 99999;
+        const dA = hasValidCoords(a) ? haversineKm(coords.lat, coords.lng, a.latitude, a.longitude) : 99999;
+        const dB = hasValidCoords(b) ? haversineKm(coords.lat, coords.lng, b.latitude, b.longitude) : 99999;
         return dA - dB;
       }).slice(0, 10);
 
@@ -3763,40 +3879,61 @@
       });
     });
 
-    function requestGpsLocation(cb, errCb) {
+    function requestGpsLocation(cb, errCb, opts = {}) {
+      const quiet = Boolean(opts && opts.quiet);
       if (!navigator.geolocation) {
         const msg = "Geolocation is not supported on this device. Please select your city manually.";
         showToast(msg, "error");
-        if (errCb) errCb(msg);
+        if (errCb) errCb(msg, { code: 0 });
         return;
       }
-      showToast("Detecting high-accuracy GPS location...", "info");
+      if (!quiet) {
+        showToast("Detecting GPS location...", "info");
+      }
+
+      const handleSuccess = async (pos) => {
+        const lat = Number(pos.coords.latitude);
+        const lng = Number(pos.coords.longitude);
+        const detectedCity = await reverseGeocodeCity(lat, lng);
+        state.userCoords = { lat, lng, city: detectedCity };
+        if (detectedCity) {
+          showToast(`Location detected: ${detectedCity}`, "success");
+        } else if (!quiet) {
+          showToast("GPS coordinates updated for nearby discovery!", "success");
+        }
+        renderHomeFeeds();
+        if (state.activeNav === "search") renderSearchResults();
+        if (cb) cb(state.userCoords);
+      };
+
+      const handleFinalError = (err) => {
+        let msg = "Could not detect GPS location. Please choose your city manually.";
+        if (err && err.code === 1) {
+          msg = "Location permission denied. Enable it in Phone Settings → Apps → ReStore → Permissions → Location (or browser site settings), or pick a city manually.";
+        } else if (err && err.code === 3) {
+          msg = "Location request timed out. Turn on device GPS / High Accuracy mode or pick your city manually.";
+        } else if (err && err.code === 2) {
+          msg = "Location unavailable right now. Turn on GPS / Wi-Fi or choose your city manually.";
+        }
+        showToast(msg, err && err.code === 1 ? "error" : "warning");
+        if (errCb) errCb(msg, err);
+      };
+
       navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const lat = pos.coords.latitude;
-          const lng = pos.coords.longitude;
-          const detectedCity = await reverseGeocodeCity(lat, lng);
-          state.userCoords = { lat, lng, city: detectedCity };
-          if (detectedCity) {
-            showToast(`Location detected: ${detectedCity}`, "success");
-          } else {
-            showToast("GPS coordinates updated for nearby discovery!", "success");
-          }
-          renderHomeFeeds();
-          if (state.activeNav === "search") renderSearchResults();
-          if (cb) cb(state.userCoords);
-        },
+        handleSuccess,
         (err) => {
-          let msg = "Could not detect GPS location. You can choose your city manually.";
-          if (err && err.code === 1) {
-            msg = "Location permission denied. Enable it in Phone Settings → Apps → ReStore → Permissions → Location (or browser site settings), or pick a city manually.";
-          } else if (err && err.code === 3) {
-            msg = "Location request timed out. Turn on GPS / High Accuracy mode or pick your city manually.";
+          // If High Accuracy times out or fails indoors, retry once with Network/Coarse location
+          if (err && (err.code === 2 || err.code === 3)) {
+            navigator.geolocation.getCurrentPosition(
+              handleSuccess,
+              handleFinalError,
+              { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+            );
+          } else {
+            handleFinalError(err);
           }
-          showToast(msg, "warning");
-          if (errCb) errCb(msg, err);
         },
-        { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+        { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 }
       );
     }
 
@@ -4073,9 +4210,9 @@
         if (state.filters.onlyUrgent && !p.urgent) return false;
         if (state.filters.onlyFeatured && !p.featured) return false;
         if (state.filters.onlyLast24h && (p.createdAt || 0) < dayAgo) return false;
-        if (state.filters.maxDistanceKm && coords && p.latitude != null && p.longitude != null) {
+        if (state.filters.maxDistanceKm && coords && hasValidCoords(p)) {
           const dist = haversineKm(coords.lat, coords.lng, p.latitude, p.longitude);
-          if (dist > Number(state.filters.maxDistanceKm)) return false;
+          if (dist !== null && dist > Number(state.filters.maxDistanceKm)) return false;
         }
         return true;
       });
@@ -4086,8 +4223,8 @@
         if (state.filters.sort === "price_desc") return (b.price || 0) - (a.price || 0);
         if (state.filters.sort === "popular") return (b.views || 0) - (a.views || 0);
         if (state.filters.sort === "nearest" && coords) {
-          const dA = a.latitude != null ? haversineKm(coords.lat, coords.lng, a.latitude, a.longitude) : 99999;
-          const dB = b.latitude != null ? haversineKm(coords.lat, coords.lng, b.latitude, b.longitude) : 99999;
+          const dA = hasValidCoords(a) ? haversineKm(coords.lat, coords.lng, a.latitude, a.longitude) : 99999;
+          const dB = hasValidCoords(b) ? haversineKm(coords.lat, coords.lng, b.latitude, b.longitude) : 99999;
           return dA - dB;
         }
         return (b.createdAt || 0) - (a.createdAt || 0);
@@ -4222,7 +4359,7 @@
         const hasDrop = p.previousPrice && Number(p.previousPrice) > Number(p.price);
         const allowCalls = p.allowCalls !== false;
         const activeCoords = getActiveCoords();
-        const detailDist = activeCoords && p.latitude != null && p.longitude != null
+        const detailDist = activeCoords && hasValidCoords(p)
           ? haversineKm(activeCoords.lat, activeCoords.lng, Number(p.latitude), Number(p.longitude))
           : null;
         const maskedDisplay = p.maskedPhone || "+91 98XXXXXX10";
@@ -4505,33 +4642,77 @@
 
     function openOfferDialog(p) {
       if (!requireAuth()) return;
-      const suggested = Math.round(Number(p.price || 0) * 0.9);
+      if (!p || !p.id || !p.sellerId) {
+        showToast("Seller details are missing for this product.", "error");
+        return;
+      }
+      if (state.user.uid === p.sellerId) {
+        showToast("You cannot make an offer on your own listing.", "warning");
+        return;
+      }
+
+      const listed = Number(p.price || 0);
+      const suggested = listed > 0 ? Math.max(1, Math.round(listed * 0.9)) : 100;
+      const chipPcts = [5, 10, 15, 20];
+      const chipsHtml = listed > 0 ? `
+        <div class="offer-chip-row">
+          ${chipPcts.map(pct => {
+            const val = Math.max(1, Math.round(listed * (1 - pct / 100)));
+            return `<button class="pill-chip offer-preset-chip" data-offer-amt="${val}" type="button">-${pct}% (${formatPrice(val)})</button>`;
+          }).join("")}
+        </div>` : "";
+
       openModal({
-        title: "Negotiate Price",
+        title: "Make an Offer",
         bodyHtml: `
           <p style="font-size:13px;color:var(--text-secondary);margin-bottom:10px;">
-            Listed Price: <strong>${formatPrice(p.price)}</strong>
+            Listed Price: <strong>${formatPrice(listed)}</strong> for <strong>${escapeHtml(p.title || "Item")}</strong>
           </p>
+          ${chipsHtml}
           <div class="form-group">
-            <label class="form-label">Your Offer Amount (₹)</label>
-            <input class="form-control" id="offerPriceInput" type="number" min="1" value="${suggested}" />
+            <label class="form-label" for="offerPriceInput">Your Offer Amount (₹)</label>
+            <input class="form-control" id="offerPriceInput" type="number" min="1" step="1" value="${suggested}" />
           </div>
           <div class="form-group">
-            <label class="form-label">Message (Optional)</label>
-            <input class="form-control" id="offerNoteInput" type="text" placeholder="Can pick up today!" />
+            <label class="form-label" for="offerNoteInput">Message to Seller (Optional)</label>
+            <input class="form-control" id="offerNoteInput" type="text" maxlength="200" placeholder="Can pick up today!" />
           </div>
         `,
-        footerHtml: `<button class="btn btn-primary btn-block" id="sendOfferBtn" type="button">Send Offer in Chat</button>`,
+        footerHtml: `<button class="btn btn-primary btn-block" id="sendOfferBtn" type="button"><i class="fa-solid fa-handshake"></i> Send Offer in Chat</button>`,
         onOpen: () => {
-          document.getElementById("sendOfferBtn").addEventListener("click", () => {
-            const amt = Number(document.getElementById("offerPriceInput").value);
-            const note = document.getElementById("offerNoteInput").value.trim();
-            if (!amt || amt <= 0) {
+          const priceInp = document.getElementById("offerPriceInput");
+          const noteInp = document.getElementById("offerNoteInput");
+          const sendBtn = document.getElementById("sendOfferBtn");
+
+          modalBody.querySelectorAll(".offer-preset-chip").forEach(chip => {
+            chip.addEventListener("click", () => {
+              if (priceInp) priceInp.value = chip.dataset.offerAmt;
+            });
+          });
+
+          sendBtn.addEventListener("click", async () => {
+            const amt = Number(priceInp ? priceInp.value : 0);
+            const note = (noteInp ? noteInp.value : "").trim();
+            if (!amt || amt <= 0 || !Number.isFinite(amt)) {
               showToast("Enter a valid offer amount.", "error");
               return;
             }
-            const msg = `Offer: ${formatPrice(amt)} for "${p.title}"${note ? ` — ${note}` : ""}`;
-            startChatWithSeller(p, msg);
+            sendBtn.disabled = true;
+            sendBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Sending Offer...`;
+            try {
+              const msg = `Offer: ${formatPrice(amt)} for "${p.title || "Listing"}"${note ? ` — ${note}` : ""}`;
+              const sent = await startChatWithSeller(p, msg, { type: "offer", offerAmount: amt });
+              if (sent) {
+                showToast(`Offer of ${formatPrice(amt)} sent to seller!`, "success");
+              } else {
+                sendBtn.disabled = false;
+                sendBtn.innerHTML = `<i class="fa-solid fa-handshake"></i> Send Offer in Chat`;
+              }
+            } catch (err) {
+              sendBtn.disabled = false;
+              sendBtn.innerHTML = `<i class="fa-solid fa-handshake"></i> Send Offer in Chat`;
+              showToast("Could not send offer: " + (err && err.message ? err.message : "Unknown error"), "error");
+            }
           });
         }
       });
@@ -4836,9 +5017,10 @@
       document.getElementById("err-sellImages")?.classList.remove("visible");
     });
 
-    document.getElementById("sellAttachGpsBtn").addEventListener("click", () => {
+    function detectSellGpsCoordinates(opts = {}) {
+      const quiet = Boolean(opts && opts.quiet);
       const hintEl = document.getElementById("sellGpsHint");
-      if (hintEl) hintEl.textContent = "Requesting GPS permission...";
+      if (hintEl) hintEl.textContent = "Detecting your live GPS location...";
       requestGpsLocation(
         (coords) => {
           state.sellCoords = coords;
@@ -4853,8 +5035,57 @@
         },
         (errMsg) => {
           if (hintEl) hintEl.textContent = errMsg;
-        }
+        },
+        { quiet }
       );
+    }
+
+    window.onAndroidLocationPermissionResult = function (granted) {
+      const cb = state.sellGpsPendingCallback;
+      state.sellGpsPendingCallback = null;
+      if (granted) {
+        if (typeof cb === "function") {
+          cb();
+        } else if (state.activeNav === "sell" && !state.sellCoords) {
+          detectSellGpsCoordinates({ quiet: true });
+        }
+      } else {
+        const msg = "Location permission denied. Allow Location in Settings → Apps → ReStore → Permissions, or select your city manually.";
+        showToast(msg, "error");
+        const hintEl = document.getElementById("sellGpsHint");
+        if (hintEl) hintEl.textContent = msg;
+      }
+    };
+
+    function triggerSellScreenLocationCheck() {
+      if (!state.user || state.sellCoords) return;
+      if (window.AndroidBridge && typeof window.AndroidBridge.requestLocationPermission === "function") {
+        state.sellGpsPendingCallback = () => detectSellGpsCoordinates({ quiet: true });
+        try {
+          window.AndroidBridge.requestLocationPermission();
+          return;
+        } catch {}
+      }
+      detectSellGpsCoordinates({ quiet: true });
+    }
+
+    document.getElementById("sellAttachGpsBtn").addEventListener("click", () => {
+      const hintEl = document.getElementById("sellGpsHint");
+      if (hintEl) hintEl.textContent = "Requesting GPS permission...";
+      if (window.AndroidBridge && typeof window.AndroidBridge.requestLocationPermission === "function") {
+        let alreadyHas = false;
+        try {
+          alreadyHas = typeof window.AndroidBridge.hasLocationPermission === "function" && window.AndroidBridge.hasLocationPermission();
+        } catch {}
+        if (!alreadyHas) {
+          state.sellGpsPendingCallback = () => detectSellGpsCoordinates({ quiet: false });
+          try {
+            window.AndroidBridge.requestLocationPermission();
+            return;
+          } catch {}
+        }
+      }
+      detectSellGpsCoordinates({ quiet: false });
     });
 
     function updateSellAuthState() {
@@ -4863,6 +5094,9 @@
       document.getElementById("sellProductForm").classList.toggle("hidden", !loggedIn);
       if (loggedIn && state.userProfile?.phone && !document.getElementById("sellPhone").value) {
         document.getElementById("sellPhone").value = state.userProfile.phone;
+      }
+      if (loggedIn && state.activeNav === "sell" && !state.sellCoords) {
+        triggerSellScreenLocationCheck();
       }
     }
 
@@ -5030,12 +5264,28 @@
         }
       }
 
-      const cityMeta = INITIAL_CITIES.find(c => c.name.toLowerCase() === location.toLowerCase());
-      const lat = state.sellCoords ? state.sellCoords.lat : (cityMeta?.lat ?? null);
-      const lng = state.sellCoords ? state.sellCoords.lng : (cityMeta?.lng ?? null);
-
       const submitBtn = document.getElementById("submitAdBtn");
       submitBtn.disabled = true;
+
+      // Always ensure finite latitude, longitude & non-empty city on every new/updated listing
+      let finalCity = String(location || state.sellCoords?.city || state.userCoords?.city || state.userProfile?.city || "Mumbai").trim() || "Mumbai";
+      let lat = state.sellCoords && Number.isFinite(Number(state.sellCoords.lat)) ? Number(state.sellCoords.lat) : null;
+      let lng = state.sellCoords && Number.isFinite(Number(state.sellCoords.lng)) ? Number(state.sellCoords.lng) : null;
+
+      if (lat === null || lng === null) {
+        const resolved = await forwardGeocodeCity(finalCity);
+        if (resolved) {
+          lat = resolved.lat;
+          lng = resolved.lng;
+        } else if (state.userCoords && Number.isFinite(Number(state.userCoords.lat)) && Number.isFinite(Number(state.userCoords.lng))) {
+          lat = Number(state.userCoords.lat);
+          lng = Number(state.userCoords.lng);
+        } else {
+          // Final guaranteed fallback (Mumbai city center) so new listings always carry valid coordinates
+          lat = 19.0760;
+          lng = 72.8777;
+        }
+      }
 
       try {
         let targetProductId = editId;
@@ -5043,7 +5293,7 @@
           const prev = state.productsMap[editId];
           const updates = {
             title, category, subcategory, price, condition, brand, model, description,
-            location, allowCalls, maskedPhone: allowCalls ? phoneCheck.masked : "",
+            location: finalCity, allowCalls, maskedPhone: allowCalls ? phoneCheck.masked : "",
             contactPhone: null,
             images: rawUrls, latitude: lat, longitude: lng,
             updatedAt: Date.now()
@@ -5055,7 +5305,7 @@
               type: "price_drop",
               productId: editId,
               title: `Price Drop: ${title}`,
-              message: `Dropped from ${formatPrice(prev.price)} to ${formatPrice(price)} in ${location}`,
+              message: `Dropped from ${formatPrice(prev.price)} to ${formatPrice(price)} in ${finalCity}`,
               createdAt: Date.now()
             }).catch(() => {});
           }
@@ -5069,7 +5319,7 @@
             sellerName: state.userProfile?.name || "Seller",
             sellerPremium: Boolean(state.userProfile?.premiumSeller),
             title, category, subcategory, price, condition, brand, model, description,
-            images: rawUrls, location, allowCalls, maskedPhone: allowCalls ? phoneCheck.masked : "",
+            images: rawUrls, location: finalCity, allowCalls, maskedPhone: allowCalls ? phoneCheck.masked : "",
             latitude: lat, longitude: lng,
             status: initialStatus,
             featured: false,
@@ -5139,15 +5389,19 @@
     /* =========================================================
        13. REAL-TIME BUYER-SELLER CHAT
        ========================================================= */
-    async function startChatWithSeller(product, initialMessage = "") {
-      if (!requireAuth()) return;
+    async function startChatWithSeller(product, initialMessage = "", msgMeta = {}) {
+      if (!requireAuth()) return false;
+      if (!product || !product.id || !product.sellerId) {
+        showToast("Seller information is unavailable for this listing.", "error");
+        return false;
+      }
       if (state.user.uid === product.sellerId) {
         showToast("You cannot chat on your own listing.", "warning");
-        return;
+        return false;
       }
       if (state.blockedMap && state.blockedMap[product.sellerId]) {
         showToast("You have blocked this user. Unblock them to message.", "warning");
-        return;
+        return false;
       }
 
       const ids = [state.user.uid, product.sellerId].sort();
@@ -5155,59 +5409,75 @@
 
       try {
         const chatRef = ref(state.db, `chats/${chatId}`);
-        const snap = await get(chatRef);
-        if (!snap.exists()) {
-          await set(chatRef, {
+        let chatExists = Boolean(state.chatsMap && state.chatsMap[chatId]);
+        if (!chatExists) {
+          const snap = await get(chatRef);
+          chatExists = snap.exists();
+        }
+
+        if (!chatExists) {
+          const newChatPayload = {
             productId: product.id,
-            productTitle: product.title,
-            productPrice: product.price,
+            productTitle: product.title || "Listing",
+            productPrice: Number(product.price || 0),
             productImage: (product.images && product.images[0]) || "",
             sellerId: product.sellerId,
             buyerId: state.user.uid,
             participants: { [state.user.uid]: true, [product.sellerId]: true },
             participantNames: {
-              [state.user.uid]: state.userProfile?.name || "Buyer",
+              [state.user.uid]: state.userProfile?.name || state.user.displayName || "Buyer",
               [product.sellerId]: product.sellerName || "Seller"
             },
             unread: { [state.user.uid]: 0, [product.sellerId]: 0 },
             lastMessage: "",
             lastMessageAt: Date.now()
-          });
-          // Participant-aware index so neither user needs to read /chats root
-          await Promise.all([
-            set(ref(state.db, `userChats/${state.user.uid}/${chatId}`), true),
-            set(ref(state.db, `userChats/${product.sellerId}/${chatId}`), true)
-          ]);
+          };
+          await set(chatRef, newChatPayload);
+          state.chatsMap[chatId] = { id: chatId, ...newChatPayload };
         }
+
+        // Always ensure participant chat index entries exist so Inbox updates cleanly
+        await Promise.all([
+          set(ref(state.db, `userChats/${state.user.uid}/${chatId}`), true),
+          set(ref(state.db, `userChats/${product.sellerId}/${chatId}`), true)
+        ]);
+
         if (initialMessage) {
-          await sendMessageToChat(chatId, product.sellerId, initialMessage, product.title);
+          await sendMessageToChat(chatId, product.sellerId, initialMessage, product.title, msgMeta);
         }
-        openChatThreadModal(chatId);
+        await openChatThreadModal(chatId);
+        return true;
       } catch (err) {
-        showToast("Unable to start chat: " + err.message, "error");
+        showToast("Unable to start chat: " + (err && err.message ? err.message : "Permission denied"), "error");
+        return false;
       }
     }
 
-    async function sendMessageToChat(chatId, recipientId, text, productTitle = "") {
+    async function sendMessageToChat(chatId, recipientId, text, productTitle = "", msgMeta = {}) {
       const clean = text.trim();
       if (!clean || !state.user) return;
       const msgRef = push(ref(state.db, `messages/${chatId}`));
       const now = Date.now();
-      await set(msgRef, {
+      const payload = {
         senderId: state.user.uid,
-        senderName: state.userProfile?.name || "User",
+        senderName: state.userProfile?.name || state.user.displayName || "User",
         text: clean,
         createdAt: now
-      });
+      };
+      if (msgMeta && msgMeta.type) payload.type = String(msgMeta.type);
+      if (msgMeta && Number.isFinite(Number(msgMeta.offerAmount)) && Number(msgMeta.offerAmount) > 0) {
+        payload.offerAmount = Number(msgMeta.offerAmount);
+      }
+      await set(msgRef, payload);
       await update(ref(state.db, `chats/${chatId}`), {
         lastMessage: clean,
         lastMessageAt: now,
         [`unread/${recipientId}`]: increment(1)
       });
       await push(ref(state.db, `notifications/${recipientId}`), {
-        type: "chat",
+        type: payload.type === "offer" ? "offer" : "chat",
         chatId,
-        title: `New message from ${state.userProfile?.name || "User"}`,
+        title: `${payload.type === "offer" ? "New Offer" : "New message"} from ${state.userProfile?.name || "User"}`,
         body: `${productTitle ? productTitle + ": " : ""}${clean.slice(0, 80)}`,
         read: false,
         createdAt: now
@@ -5216,12 +5486,23 @@
 
     async function openChatThreadModal(chatId) {
       if (!requireAuth()) return;
-      const chatSnap = await get(ref(state.db, `chats/${chatId}`));
-      if (!chatSnap.exists()) {
+      let chat = state.chatsMap && state.chatsMap[chatId] ? state.chatsMap[chatId] : null;
+      try {
+        const chatSnap = await get(ref(state.db, `chats/${chatId}`));
+        if (chatSnap.exists()) {
+          chat = { id: chatId, ...chatSnap.val() };
+          state.chatsMap[chatId] = chat;
+        }
+      } catch (err) {
+        if (!chat) {
+          showToast("Unable to load chat: " + (err && err.message ? err.message : "Permission denied"), "error");
+          return;
+        }
+      }
+      if (!chat) {
         showToast("Conversation not found.", "error");
         return;
       }
-      const chat = chatSnap.val();
       const otherUid = Object.keys(chat.participants || {}).find(id => id !== state.user.uid) || chat.sellerId;
       const otherName = (chat.participantNames && chat.participantNames[otherUid]) || "User";
 
@@ -5256,21 +5537,29 @@
         onOpen: () => {
           const msgsBox = document.getElementById("chatMessagesList");
           const msgsQ = query(ref(state.db, `messages/${chatId}`), limitToLast(80));
-          state.activeChatListener = onValue(msgsQ, (snap) => {
-            const val = snap.val() || {};
-            const msgs = Object.values(val).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-            if (msgs.length === 0) {
-              msgsBox.innerHTML = `<div style="text-align:center;color:var(--text-secondary);padding:32px 10px;">Say hello to start negotiating!</div>`;
-            } else {
-              msgsBox.innerHTML = msgs.map(m => `
-                <div class="msg-bubble ${m.senderId === state.user.uid ? "mine" : "theirs"}">
-                  <div>${escapeHtml(m.text)}</div>
-                  <div class="msg-time">${timeAgo(m.createdAt)}</div>
-                </div>
-              `).join("");
-              msgsBox.scrollTop = msgsBox.scrollHeight;
+          state.activeChatListener = onValue(
+            msgsQ,
+            (snap) => {
+              const val = snap.val() || {};
+              const msgs = Object.values(val).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+              if (msgs.length === 0) {
+                msgsBox.innerHTML = `<div style="text-align:center;color:var(--text-secondary);padding:32px 10px;">Say hello to start negotiating!</div>`;
+              } else {
+                msgsBox.innerHTML = msgs.map(m => `
+                  <div class="msg-bubble ${m.senderId === state.user.uid ? "mine" : "theirs"}">
+                    ${m.type === "offer" ? `<div class="msg-offer-pill"><i class="fa-solid fa-handshake"></i> Offer${m.offerAmount ? `: ${formatPrice(m.offerAmount)}` : ""}</div>` : ""}
+                    <div>${escapeHtml(m.text)}</div>
+                    <div class="msg-time">${timeAgo(m.createdAt)}</div>
+                  </div>
+                `).join("");
+                msgsBox.scrollTop = msgsBox.scrollHeight;
+              }
+            },
+            (err) => {
+              msgsBox.innerHTML = `<div style="text-align:center;color:var(--error);padding:24px 10px;">Could not load messages: ${escapeHtml(err && err.message ? err.message : "Permission denied")}</div>`;
+              showToast("Message sync error: " + (err && err.message ? err.message : "Permission denied"), "error");
             }
-          });
+          );
 
           document.getElementById("blockChatUserBtn").addEventListener("click", async () => {
             const isBlocked = Boolean(state.blockedMap[otherUid]);
@@ -5461,7 +5750,7 @@
         case "auth/user-not-found":
         case "auth/wrong-password":
         case "auth/invalid-credential":
-          return "Incorrect email or password. Please check and try again.";
+          return "Incorrect email/password or invalid Google credential. Please check and try again.";
         case "auth/user-disabled":
           return "This account has been disabled.";
         case "auth/too-many-requests":
@@ -5470,8 +5759,14 @@
           return "Network error. Please check your internet connection.";
         case "auth/popup-closed-by-user":
           return "Google sign-in popup was closed before finishing.";
+        case "auth/cancelled-popup-request":
+          return "Sign-in popup was interrupted. Please tap Continue with Google again.";
         case "auth/popup-blocked":
           return "Popup was blocked. Redirecting to Google Sign-In...";
+        case "auth/unauthorized-domain":
+          return `This domain (${window.location.hostname || "current origin"}) is not authorized for Google Sign-In. Add it in Firebase Console → Authentication → Settings → Authorized domains.`;
+        case "auth/account-exists-with-different-credential":
+          return "An account already exists with this email using a different sign-in method (e.g., Email & Password).";
         case "auth/invalid-phone-number":
           return "Enter a valid 10-digit Indian mobile number (+91).";
         case "auth/invalid-verification-code":
@@ -5481,7 +5776,7 @@
         case "auth/captcha-check-failed":
           return "Security verification failed. Ensure your domain or phone settings are configured in Firebase Console.";
         case "auth/operation-not-supported-in-this-environment":
-          return "Google/Phone redirect requires HTTPS hosting (Android file:// WebView should use Email login or test on hosted HTTPS).";
+          return "Browser popup/redirect sign-in is unsupported in a file:// or embedded WebView origin. Use hosted HTTPS in Chrome or native Android Google Sign-In.";
         default:
           return code ? `${rawMsg} (${code})` : rawMsg;
       }
@@ -5533,6 +5828,10 @@
       }
       authPageErrorEl.textContent = msg;
       authPageErrorEl.classList.add("visible");
+      try {
+        authPageErrorEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } catch {}
+      showToast(msg, "error");
     }
 
     function setAuthPageSuccess(msg) {
@@ -5686,6 +5985,56 @@
       });
     }
 
+    let pendingAndroidGoogleResolve = null;
+    let pendingAndroidGoogleTimeoutId = null;
+
+    window.onAndroidGoogleSignInResult = function (idToken, errorMsg) {
+      if (pendingAndroidGoogleTimeoutId) {
+        clearTimeout(pendingAndroidGoogleTimeoutId);
+        pendingAndroidGoogleTimeoutId = null;
+      }
+      const resolver = pendingAndroidGoogleResolve;
+      pendingAndroidGoogleResolve = null;
+      if (typeof resolver === "function") {
+        resolver({ idToken: idToken || null, errorMsg: errorMsg || null });
+      }
+    };
+
+    function requestAndroidGoogleIdToken() {
+      return new Promise((resolve, reject) => {
+        if (pendingAndroidGoogleResolve) {
+          pendingAndroidGoogleResolve({ idToken: null, errorMsg: "Google sign-in request replaced." });
+        }
+        pendingAndroidGoogleResolve = ({ idToken, errorMsg }) => {
+          if (idToken) {
+            resolve(idToken);
+          } else {
+            reject(new Error(errorMsg || "Google sign-in was cancelled or failed."));
+          }
+        };
+        pendingAndroidGoogleTimeoutId = setTimeout(() => {
+          const resolver = pendingAndroidGoogleResolve;
+          pendingAndroidGoogleResolve = null;
+          pendingAndroidGoogleTimeoutId = null;
+          if (resolver) {
+            resolver({
+              idToken: null,
+              errorMsg: "Google sign-in timed out. Please ensure Play Services and a Google account are available."
+            });
+          }
+        }, 45000);
+
+        try {
+          window.AndroidBridge.signInWithGoogle();
+        } catch (bridgeErr) {
+          clearTimeout(pendingAndroidGoogleTimeoutId);
+          pendingAndroidGoogleTimeoutId = null;
+          pendingAndroidGoogleResolve = null;
+          reject(bridgeErr);
+        }
+      });
+    }
+
     if (googleSignInBtn) {
       googleSignInBtn.addEventListener("click", async () => {
         setAuthPageError("");
@@ -5697,6 +6046,29 @@
         googleSignInBtn.disabled = true;
         if (textEl) textEl.textContent = "Connecting to Google...";
         try {
+          if (window.AndroidBridge && typeof window.AndroidBridge.signInWithGoogle === "function") {
+            const idToken = await requestAndroidGoogleIdToken();
+            const googleAuth = window.firebase?.auth?.GoogleAuthProvider;
+            if (!googleAuth || typeof googleAuth.credential !== "function") {
+              throw new Error("Firebase GoogleAuthProvider is unavailable.");
+            }
+            const credential = googleAuth.credential(idToken);
+            const cred = await state.auth.signInWithCredential(credential);
+            if (cred && cred.user) {
+              await syncCurrentUserProfile(cred.user);
+            }
+            if (state.activeNav === "profile") renderProfileView();
+            if (state.activeNav === "notifications") renderNotificationsView();
+            showToast("Signed in with Google!", "success");
+            closeAuthPage();
+            return;
+          }
+
+          if (window.location.protocol === "file:") {
+            setAuthPageError("Google Sign-In cannot run in a file:// WebView without the Android native bridge. Open the HTTPS website in Chrome or use the Android app.");
+            return;
+          }
+
           const provider = new window.firebase.auth.GoogleAuthProvider();
           provider.setCustomParameters({ prompt: "select_account" });
           const cred = await state.auth.signInWithPopup(provider);
@@ -5707,9 +6079,11 @@
           closeAuthPage();
         } catch (err) {
           const code = err && err.code ? err.code : "";
-          if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+          const canRedirect = window.location.protocol === "http:" || window.location.protocol === "https:";
+          if (canRedirect && (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment")) {
             try {
               const provider = new window.firebase.auth.GoogleAuthProvider();
+              provider.setCustomParameters({ prompt: "select_account" });
               await state.auth.signInWithRedirect(provider);
               return;
             } catch (redirErr) {
@@ -6069,6 +6443,7 @@
       if (document.getElementById("openEditProfBtn")) document.getElementById("openEditProfBtn").addEventListener("click", openEditProfileModal);
       if (document.getElementById("profLogoutBtn")) {
         document.getElementById("profLogoutBtn").addEventListener("click", async () => {
+          try { window.AndroidBridge?.clearGoogleCredentialState?.(); } catch {}
           await signOut(state.auth);
           showToast("Logged out safely.", "info");
         });

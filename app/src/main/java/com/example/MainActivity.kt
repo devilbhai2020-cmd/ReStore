@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.util.Base64
+import android.util.Log
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -36,11 +38,17 @@ import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetCredentialResponse
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialCustomException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.GetCredentialInterruptedException
+import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
+import androidx.credentials.exceptions.GetCredentialUnsupportedException
 import androidx.credentials.exceptions.NoCredentialException
 import androidx.lifecycle.lifecycleScope
 import com.example.ui.theme.MyApplicationTheme
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
@@ -49,10 +57,21 @@ import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
 
+  companion object {
+    private const val TAG = "ReStoreGoogleAuth"
+  }
+
+  private data class PendingGoogleAuthResult(
+    val idToken: String?,
+    val errorMsg: String?,
+    val errorCode: String?
+  )
+
   private var pendingGeoOrigin: String? = null
   private var pendingGeoCallback: GeolocationPermissions.Callback? = null
   private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
   private var webViewInstance: WebView? = null
+  private var pendingGoogleAuthResult: PendingGoogleAuthResult? = null
 
   private fun hasLocationPermission(): Boolean {
     val hasFine = ContextCompat.checkSelfPermission(
@@ -89,18 +108,169 @@ class MainActivity : ComponentActivity() {
     return ""
   }
 
-  private fun notifyWebGoogleSignInResult(idToken: String?, errorMsg: String?) {
+  private fun verifyGoogleIdTokenAudience(idToken: String, expectedClientId: String): String? {
+    return try {
+      val parts = idToken.split(".")
+      if (parts.size < 2) {
+        return "Google ID token format is invalid (segments=${parts.size})."
+      }
+      val payloadBytes = Base64.decode(parts[1], Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+      val payloadJson = JSONObject(String(payloadBytes, Charsets.UTF_8))
+      val aud = payloadJson.optString("aud", "")
+      val azp = payloadJson.optString("azp", "")
+      val iss = payloadJson.optString("iss", "")
+      val emailVerified = payloadJson.optBoolean("email_verified", false)
+      val exp = payloadJson.optLong("exp", 0L)
+      Log.i(
+        TAG,
+        "Decoded Google ID token claims: iss=$iss aud=$aud azp=$azp email_verified=$emailVerified exp=$exp"
+      )
+      if (aud != expectedClientId) {
+        "Google ID token audience mismatch (aud=$aud, expected=$expectedClientId)."
+      } else {
+        null
+      }
+    } catch (e: Exception) {
+      Log.e(TAG, "Failed to inspect Google ID token payload", e)
+      "Unable to inspect Google ID token claims: ${e.message ?: "decode error"}"
+    }
+  }
+
+  private fun isGenuineUserCancellation(e: GetCredentialCancellationException): Boolean {
+    val detail = (e.errorMessage?.toString() ?: e.message ?: "").trim().lowercase()
+    if (detail.isEmpty()) return true
+    val nonCancelMarkers = listOf(
+      "sync account",
+      "developer",
+      "28444",
+      "16:",
+      "10:",
+      "not authorized",
+      "configured",
+      "configuration",
+      "sha",
+      "client",
+      "oauth",
+      "consent",
+      "network",
+      "timeout",
+      "internal error",
+      "failed"
+    )
+    if (nonCancelMarkers.any { detail.contains(it) }) {
+      return false
+    }
+    return detail.contains("cancel") || detail.contains("dismiss")
+  }
+
+  private fun formatCredentialException(e: GetCredentialException): Pair<String, String> {
+    val type = e.type
+    val detail = (e.errorMessage?.toString() ?: e.message ?: "").trim()
+    return when (e) {
+      is GetCredentialCancellationException -> {
+        if (isGenuineUserCancellation(e)) {
+          "ANDROID_GOOGLE_CANCELLED" to "Google sign-in was cancelled."
+        } else {
+          "ANDROID_GOOGLE_PLAY_SERVICES_ERROR" to
+            "Google Sign-In failed in Play Services ($type): ${detail.ifEmpty { "Unknown Play Services error" }}"
+        }
+      }
+      is NoCredentialException -> {
+        "ANDROID_NO_CREDENTIAL" to
+          "No eligible Google account/credential found (${detail.ifEmpty { type }}). Check device Google account, Play Services, and Firebase SHA-1."
+      }
+      is GetCredentialInterruptedException -> {
+        "ANDROID_CREDENTIAL_INTERRUPTED" to
+          "Google Sign-In was interrupted (${detail.ifEmpty { type }}). Please tap Continue with Google again."
+      }
+      is GetCredentialProviderConfigurationException -> {
+        "ANDROID_PROVIDER_CONFIG_ERROR" to
+          "Google Credential Provider is misconfigured (${detail.ifEmpty { type }})."
+      }
+      is GetCredentialUnsupportedException -> {
+        "ANDROID_CREDENTIAL_UNSUPPORTED" to
+          "Credential Manager is unsupported on this device (${detail.ifEmpty { type }})."
+      }
+      is GetCredentialCustomException -> {
+        "ANDROID_CREDENTIAL_CUSTOM_ERROR" to
+          "Google Sign-In error [$type]: ${detail.ifEmpty { "Custom credential error" }}"
+      }
+      else -> {
+        "ANDROID_CREDENTIAL_ERROR" to
+          "Google Credential Manager failed (${e::class.java.simpleName}, $type): ${detail.ifEmpty { "Unknown error" }}"
+      }
+    }
+  }
+
+  private fun notifyWebGoogleSignInResult(idToken: String?, errorMsg: String?, errorCode: String? = null) {
     val tokenJs = if (idToken != null) JSONObject.quote(idToken) else "null"
     val errorJs = if (errorMsg != null) JSONObject.quote(errorMsg) else "null"
-    webViewInstance?.post {
-      webViewInstance?.evaluateJavascript(
-        "window.onAndroidGoogleSignInResult && window.onAndroidGoogleSignInResult($tokenJs, $errorJs);",
-        null
-      )
+    val codeJs = if (errorCode != null) JSONObject.quote(errorCode) else "null"
+
+    runOnUiThread {
+      val view = webViewInstance
+      if (view == null) {
+        Log.w(TAG, "WebView is null; queueing Google Sign-In result until WebView is attached.")
+        pendingGoogleAuthResult = PendingGoogleAuthResult(idToken, errorMsg, errorCode)
+        return@runOnUiThread
+      }
+
+      val script = """
+        (function() {
+          if (typeof window.onAndroidGoogleSignInResult === 'function') {
+            window.onAndroidGoogleSignInResult($tokenJs, $errorJs, $codeJs);
+            return 'dispatched';
+          }
+          return 'missing_handler';
+        })();
+      """.trimIndent()
+
+      view.post {
+        view.evaluateJavascript(script) { evalResult ->
+          Log.i(TAG, "evaluateJavascript(onAndroidGoogleSignInResult) -> $evalResult (hasToken=${!idToken.isNullOrEmpty()}, errorCode=$errorCode)")
+          if (evalResult == "\"missing_handler\"" || evalResult == "null") {
+            pendingGoogleAuthResult = PendingGoogleAuthResult(idToken, errorMsg, errorCode)
+          }
+        }
+      }
     }
   }
 
   private var isGoogleSignInRunning = false
+
+  private suspend fun requestCredentialWithGoogleIdOption(
+    credentialManager: CredentialManager,
+    webClientId: String
+  ): GetCredentialResponse {
+    val googleIdOption = GetGoogleIdOption.Builder()
+      .setFilterByAuthorizedAccounts(false)
+      .setServerClientId(webClientId)
+      .setAutoSelectEnabled(false)
+      .build()
+    val request = GetCredentialRequest.Builder()
+      .addCredentialOption(googleIdOption)
+      .build()
+    Log.i(TAG, "Launching CredentialManager with GetGoogleIdOption (filterByAuthorizedAccounts=false)")
+    return credentialManager.getCredential(
+      context = this@MainActivity,
+      request = request
+    )
+  }
+
+  private suspend fun requestCredentialWithButtonOption(
+    credentialManager: CredentialManager,
+    webClientId: String
+  ): GetCredentialResponse {
+    val signInWithGoogleOption = GetSignInWithGoogleOption.Builder(webClientId).build()
+    val request = GetCredentialRequest.Builder()
+      .addCredentialOption(signInWithGoogleOption)
+      .build()
+    Log.i(TAG, "Launching CredentialManager fallback with GetSignInWithGoogleOption")
+    return credentialManager.getCredential(
+      context = this@MainActivity,
+      request = request
+    )
+  }
 
   inner class WebAppBridge {
     @JavascriptInterface
@@ -128,13 +298,16 @@ class MainActivity : ComponentActivity() {
     fun signInWithGoogle() {
       runOnUiThread {
         if (isGoogleSignInRunning) {
+          Log.w(TAG, "signInWithGoogle ignored: request already in flight.")
           return@runOnUiThread
         }
         val webClientId = resolveGoogleWebClientId()
+        Log.i(TAG, "WebAppBridge.signInWithGoogle() called; package=$packageName, webClientIdPresent=${webClientId.isNotEmpty()}")
         if (webClientId.isEmpty()) {
           notifyWebGoogleSignInResult(
             null,
-            "Android Google Sign-In needs your Firebase Web Client ID. Enable Google Sign-In in Firebase Console -> Authentication -> Sign-in method -> Google, then add app/google-services.json or set google_web_client_id in strings.xml."
+            "Android Google Sign-In needs your Firebase Web Client ID. Enable Google Sign-In in Firebase Console -> Authentication -> Sign-in method -> Google, then add app/google-services.json or set google_web_client_id in strings.xml.",
+            "ANDROID_MISSING_WEB_CLIENT_ID"
           )
           return@runOnUiThread
         }
@@ -143,37 +316,73 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
           try {
             val credentialManager = CredentialManager.create(this@MainActivity)
-            val signInWithGoogleOption = GetSignInWithGoogleOption.Builder(webClientId).build()
-            val request = GetCredentialRequest.Builder()
-              .addCredentialOption(signInWithGoogleOption)
-              .build()
+            val result: GetCredentialResponse = try {
+              requestCredentialWithGoogleIdOption(credentialManager, webClientId)
+            } catch (primaryErr: NoCredentialException) {
+              Log.w(
+                TAG,
+                "GetGoogleIdOption returned NoCredentialException (${primaryErr.errorMessage}); falling back to GetSignInWithGoogleOption.",
+                primaryErr
+              )
+              requestCredentialWithButtonOption(credentialManager, webClientId)
+            } catch (primaryErr: GetCredentialException) {
+              if (primaryErr is GetCredentialCancellationException) {
+                throw primaryErr
+              }
+              Log.w(
+                TAG,
+                "GetGoogleIdOption failed (${primaryErr::class.java.simpleName}, type=${primaryErr.type}, msg=${primaryErr.errorMessage}); trying GetSignInWithGoogleOption fallback.",
+                primaryErr
+              )
+              requestCredentialWithButtonOption(credentialManager, webClientId)
+            }
 
-            val result = credentialManager.getCredential(
-              context = this@MainActivity,
-              request = request
-            )
             val credential = result.credential
+            Log.i(TAG, "GetCredentialResponse received: class=${credential::class.java.name}, type=${credential.type}")
             if (credential is CustomCredential &&
               credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
             ) {
               val googleCred = GoogleIdTokenCredential.createFrom(credential.data)
-              notifyWebGoogleSignInResult(googleCred.idToken, null)
+              val idToken = googleCred.idToken
+              Log.i(TAG, "GoogleIdTokenCredential parsed: id=${googleCred.id}, tokenLen=${idToken.length}")
+              if (idToken.isBlank()) {
+                notifyWebGoogleSignInResult(null, "Google returned an empty ID token.", "ANDROID_EMPTY_ID_TOKEN")
+                return@launch
+              }
+              val audienceError = verifyGoogleIdTokenAudience(idToken, webClientId)
+              if (audienceError != null) {
+                Log.e(TAG, audienceError)
+                notifyWebGoogleSignInResult(null, audienceError, "ANDROID_TOKEN_AUDIENCE_MISMATCH")
+                return@launch
+              }
+              notifyWebGoogleSignInResult(idToken, null, null)
             } else {
-              notifyWebGoogleSignInResult(null, "Unexpected Google credential type returned.")
+              val msg = "Unexpected credential returned: ${credential::class.java.simpleName} (${credential.type})"
+              Log.e(TAG, msg)
+              notifyWebGoogleSignInResult(null, msg, "ANDROID_UNEXPECTED_CREDENTIAL_TYPE")
             }
-          } catch (_: GetCredentialCancellationException) {
-            notifyWebGoogleSignInResult(null, "Google sign-in was cancelled.")
-          } catch (_: NoCredentialException) {
+          } catch (e: GetCredentialException) {
+            Log.e(
+              TAG,
+              "CredentialManager GetCredentialException: class=${e::class.java.simpleName}, type=${e.type}, errorMessage=${e.errorMessage}, message=${e.message}",
+              e
+            )
+            val (code, userMsg) = formatCredentialException(e)
+            notifyWebGoogleSignInResult(null, userMsg, code)
+          } catch (e: GoogleIdTokenParsingException) {
+            Log.e(TAG, "GoogleIdTokenParsingException: ${e.message}", e)
             notifyWebGoogleSignInResult(
               null,
-              "No Google account is signed in on this device/emulator, or Web Client ID / SHA-1 is not configured in Firebase Console."
+              "Invalid Google ID token received: ${e.message ?: "parse error"}",
+              "ANDROID_ID_TOKEN_PARSE_ERROR"
             )
-          } catch (e: GoogleIdTokenParsingException) {
-            notifyWebGoogleSignInResult(null, "Invalid Google ID token received: ${e.message ?: "parse error"}")
-          } catch (e: GetCredentialException) {
-            notifyWebGoogleSignInResult(null, e.message ?: "Google Credential Manager failed.")
           } catch (e: Exception) {
-            notifyWebGoogleSignInResult(null, e.message ?: "Google sign-in failed on Android.")
+            Log.e(TAG, "Unexpected Google Sign-In failure: ${e::class.java.simpleName}: ${e.message}", e)
+            notifyWebGoogleSignInResult(
+              null,
+              "Google sign-in failed (${e::class.java.simpleName}): ${e.message ?: "Unknown error"}",
+              "ANDROID_GOOGLE_UNEXPECTED_ERROR"
+            )
           } finally {
             isGoogleSignInRunning = false
           }
@@ -187,7 +396,10 @@ class MainActivity : ComponentActivity() {
         try {
           val credentialManager = CredentialManager.create(this@MainActivity)
           credentialManager.clearCredentialState(ClearCredentialStateRequest())
-        } catch (_: Exception) {}
+          Log.i(TAG, "Cleared Android CredentialManager credential state.")
+        } catch (e: Exception) {
+          Log.w(TAG, "clearGoogleCredentialState notice: ${e.message}")
+        }
       }
     }
   }
@@ -330,6 +542,11 @@ class MainActivity : ComponentActivity() {
 
                   override fun onPageFinished(view: WebView?, url: String?) {
                     canGoBack = view?.canGoBack() == true
+                    val queued = pendingGoogleAuthResult
+                    if (queued != null) {
+                      pendingGoogleAuthResult = null
+                      notifyWebGoogleSignInResult(queued.idToken, queued.errorMsg, queued.errorCode)
+                    }
                   }
                 }
                 loadUrl("file:///android_asset/index.html")

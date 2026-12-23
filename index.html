@@ -5749,8 +5749,9 @@
           return "Please enter your password.";
         case "auth/user-not-found":
         case "auth/wrong-password":
+          return "Incorrect email or password. Please check and try again.";
         case "auth/invalid-credential":
-          return "Incorrect email/password or invalid Google credential. Please check and try again.";
+          return `Invalid or rejected credential (${code}). Check email/password or Firebase Google Sign-In Web Client ID / SHA-1 config.`;
         case "auth/user-disabled":
           return "This account has been disabled.";
         case "auth/too-many-requests":
@@ -5988,28 +5989,44 @@
     let pendingAndroidGoogleResolve = null;
     let pendingAndroidGoogleTimeoutId = null;
 
-    window.onAndroidGoogleSignInResult = function (idToken, errorMsg) {
+    window.onAndroidGoogleSignInResult = function (idToken, errorMsg, errorCode) {
       if (pendingAndroidGoogleTimeoutId) {
         clearTimeout(pendingAndroidGoogleTimeoutId);
         pendingAndroidGoogleTimeoutId = null;
       }
       const resolver = pendingAndroidGoogleResolve;
       pendingAndroidGoogleResolve = null;
+      console.info("[GoogleSignIn] onAndroidGoogleSignInResult received", {
+        hasToken: Boolean(idToken && String(idToken).trim()),
+        tokenLength: idToken ? String(idToken).length : 0,
+        errorCode: errorCode || null,
+        errorMsg: errorMsg || null
+      });
       if (typeof resolver === "function") {
-        resolver({ idToken: idToken || null, errorMsg: errorMsg || null });
+        resolver({
+          idToken: idToken || null,
+          errorMsg: errorMsg || null,
+          errorCode: errorCode || null
+        });
       }
     };
 
     function requestAndroidGoogleIdToken() {
       return new Promise((resolve, reject) => {
         if (pendingAndroidGoogleResolve) {
-          pendingAndroidGoogleResolve({ idToken: null, errorMsg: "Google sign-in request replaced." });
+          pendingAndroidGoogleResolve({
+            idToken: null,
+            errorMsg: "Google sign-in request replaced.",
+            errorCode: "ANDROID_REQUEST_REPLACED"
+          });
         }
-        pendingAndroidGoogleResolve = ({ idToken, errorMsg }) => {
-          if (idToken) {
-            resolve(idToken);
+        pendingAndroidGoogleResolve = ({ idToken, errorMsg, errorCode }) => {
+          if (idToken && String(idToken).trim()) {
+            resolve(String(idToken).trim());
           } else {
-            reject(new Error(errorMsg || "Google sign-in was cancelled or failed."));
+            const bridgeErr = new Error(errorMsg || "Google sign-in failed on Android.");
+            if (errorCode) bridgeErr.code = errorCode;
+            reject(bridgeErr);
           }
         };
         pendingAndroidGoogleTimeoutId = setTimeout(() => {
@@ -6019,7 +6036,8 @@
           if (resolver) {
             resolver({
               idToken: null,
-              errorMsg: "Google sign-in timed out. Please ensure Play Services and a Google account are available."
+              errorMsg: "Google sign-in timed out. Please ensure Play Services and a Google account are available.",
+              errorCode: "ANDROID_SIGNIN_TIMEOUT"
             });
           }
         }, 45000);
@@ -6050,17 +6068,31 @@
             const idToken = await requestAndroidGoogleIdToken();
             const googleAuth = window.firebase?.auth?.GoogleAuthProvider;
             if (!googleAuth || typeof googleAuth.credential !== "function") {
-              throw new Error("Firebase GoogleAuthProvider is unavailable.");
+              const missingProviderErr = new Error("Firebase GoogleAuthProvider.credential() is unavailable.");
+              missingProviderErr.code = "FIREBASE_GOOGLE_PROVIDER_UNAVAILABLE";
+              throw missingProviderErr;
             }
             const credential = googleAuth.credential(idToken);
-            const cred = await state.auth.signInWithCredential(credential);
-            if (cred && cred.user) {
-              await syncCurrentUserProfile(cred.user);
+            if (!credential) {
+              const badCredErr = new Error("Firebase GoogleAuthProvider.credential() returned null.");
+              badCredErr.code = "FIREBASE_CREDENTIAL_NULL";
+              throw badCredErr;
             }
-            if (state.activeNav === "profile") renderProfileView();
-            if (state.activeNav === "notifications") renderNotificationsView();
-            showToast("Signed in with Google!", "success");
+            const cred = await state.auth.signInWithCredential(credential);
+            if (!cred || !cred.user) {
+              const noUserErr = new Error("Firebase signInWithCredential() succeeded without a user object.");
+              noUserErr.code = "FIREBASE_NO_USER";
+              throw noUserErr;
+            }
+            console.info("[GoogleSignIn] Firebase signInWithCredential success", {
+              uid: cred.user.uid,
+              email: cred.user.email || "",
+              providerId: cred.additionalUserInfo?.providerId || "google.com"
+            });
+            await syncCurrentUserProfile(cred.user);
             closeAuthPage();
+            switchNav("home");
+            showToast("Signed in with Google!", "success");
             return;
           }
 
@@ -6075,10 +6107,16 @@
           if (cred && cred.user) {
             await syncCurrentUserProfile(cred.user);
           }
-          showToast("Signed in with Google!", "success");
           closeAuthPage();
+          switchNav("home");
+          showToast("Signed in with Google!", "success");
         } catch (err) {
-          const code = err && err.code ? err.code : "";
+          const code = err && err.code ? String(err.code) : "";
+          console.error("[GoogleSignIn] Failed", {
+            code: code || "(no code)",
+            message: err && err.message ? err.message : String(err),
+            error: err
+          });
           const canRedirect = window.location.protocol === "http:" || window.location.protocol === "https:";
           if (canRedirect && (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment")) {
             try {
@@ -6087,8 +6125,11 @@
               await state.auth.signInWithRedirect(provider);
               return;
             } catch (redirErr) {
+              console.error("[GoogleSignIn] signInWithRedirect failed", redirErr);
               setAuthPageError(formatFirebaseAuthError(redirErr));
             }
+          } else if (code === "ANDROID_GOOGLE_CANCELLED") {
+            setAuthPageError("Google sign-in was cancelled.");
           } else {
             setAuthPageError(formatFirebaseAuthError(err));
           }

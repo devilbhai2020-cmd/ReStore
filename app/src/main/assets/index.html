@@ -2304,7 +2304,7 @@
         <div id="authGoogleDiagBox" class="hidden" style="margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#0F172A;color:#E2E8F0;font-family:monospace;font-size:11.5px;line-height:1.45;border:1px solid #334155;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
             <strong style="color:#34D399;font-size:12px;">Google Sign-In Diagnostics</strong>
-            <button type="button" id="copyGoogleDiagBtn" style="background:#1E293B;color:#F8FAFC;border:1px solid #475569;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">Copy</button>
+            <button type="button" id="copyGoogleDiagBtn" style="background:#1E293B;color:#F8FAFC;border:1px solid #475569;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">Copy Diagnostics</button>
           </div>
           <pre id="authGoogleDiagText" style="margin:0;white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:11px;"></pre>
         </div>
@@ -5996,7 +5996,7 @@
       });
     }
 
-    const WEB_DIAG_BUILD_VERSION = "Web-GS-20261224-b6";
+    const WEB_DIAG_BUILD_VERSION = "Web-GS-20261224-b7";
     const authGoogleDiagBoxEl = document.getElementById("authGoogleDiagBox");
     const authGoogleDiagTextEl = document.getElementById("authGoogleDiagText");
     const copyGoogleDiagBtn = document.getElementById("copyGoogleDiagBtn");
@@ -6019,7 +6019,13 @@
 
     function formatGoogleDiagReport(diag) {
       const lines = [
-        `Build: ${diag.nativeBuildVersion || getNativeDiagBuildVersion()} | ${WEB_DIAG_BUILD_VERSION}`,
+        `Build Version: ${diag.nativeBuildVersion || getNativeDiagBuildVersion()} | ${WEB_DIAG_BUILD_VERSION}`,
+        `Runtime packageName: ${diag.runtimePackageName || diag.packageName || "n/a"}`,
+        `Installed APK SHA-1: ${diag.runtimeApkSha1 || "n/a"}`,
+        `Installed APK SHA-256: ${diag.runtimeApkSha256 || "n/a"}`,
+        `Signing Cert Source: ${diag.runtimeSigningCertSource || "n/a"}${diag.runtimeAndroidSdkInt ? ` (API ${diag.runtimeAndroidSdkInt})` : ""}`,
+        `Runtime default_web_client_id: ${diag.runtimeDefaultWebClientId || "n/a"}`,
+        `Runtime google_web_client_id: ${diag.runtimeGoogleWebClientId || "n/a"}`,
         `Credential Option Used: ${diag.credentialOptionUsed || "n/a"}`,
         `Fallback Attempted: ${diag.fallbackAttempted ? "YES" : "NO"}`,
         `Credential Flow: ${diag.credentialFlow || "n/a"}`,

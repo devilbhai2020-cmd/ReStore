@@ -6,9 +6,11 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.util.Base64
 import android.util.Log
+import java.security.MessageDigest
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -59,7 +61,7 @@ class MainActivity : ComponentActivity() {
 
   companion object {
     private const val TAG = "ReStoreGoogleAuth"
-    private const val DIAG_BUILD_VERSION = "ReStore-GS-20261224-b6"
+    private const val DIAG_BUILD_VERSION = "ReStore-GS-20261224-b7"
   }
 
   private data class PendingGoogleAuthResult(
@@ -93,6 +95,96 @@ class MainActivity : ComponentActivity() {
         "window.onAndroidLocationPermissionResult && window.onAndroidLocationPermissionResult($granted);",
         null
       )
+    }
+  }
+
+  private data class ApkSigningDiagnostics(
+    val sha1: String,
+    val sha256: String,
+    val certSource: String
+  )
+
+  private fun getRawStringResource(resName: String): String {
+    return try {
+      val resId = resources.getIdentifier(resName, "string", packageName)
+      if (resId != 0) getString(resId).trim() else "(missing)"
+    } catch (e: Exception) {
+      "(error: ${e::class.java.simpleName}: ${e.message})"
+    }
+  }
+
+  private fun formatCertDigest(certBytes: ByteArray, algorithm: String): String {
+    val digest = MessageDigest.getInstance(algorithm).digest(certBytes)
+    return digest.joinToString(":") { "%02X".format(it) }
+  }
+
+  private fun getInstalledApkSigningDiagnostics(): ApkSigningDiagnostics {
+    return try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val pkgInfo = packageManager.getPackageInfo(
+          packageName,
+          PackageManager.GET_SIGNING_CERTIFICATES
+        )
+        val signingInfo = pkgInfo.signingInfo
+        if (signingInfo == null) {
+          return ApkSigningDiagnostics(
+            sha1 = "(signingInfo null)",
+            sha256 = "(signingInfo null)",
+            certSource = "API${Build.VERSION.SDK_INT}:null"
+          )
+        }
+        val signatures = if (signingInfo.hasMultipleSigners()) {
+          signingInfo.apkContentsSigners
+        } else {
+          signingInfo.apkContentsSigners?.takeIf { it.isNotEmpty() }
+            ?: signingInfo.signingCertificateHistory
+        }
+        val activeSignatures = signatures?.filterNotNull().orEmpty()
+        if (activeSignatures.isEmpty()) {
+          return ApkSigningDiagnostics(
+            sha1 = "(no signing certificates)",
+            sha256 = "(no signing certificates)",
+            certSource = "API${Build.VERSION.SDK_INT}:empty"
+          )
+        }
+        val sha1List = activeSignatures.map { formatCertDigest(it.toByteArray(), "SHA-1") }
+        val sha256List = activeSignatures.map { formatCertDigest(it.toByteArray(), "SHA-256") }
+        val source = if (signingInfo.hasMultipleSigners()) {
+          "signingInfo.apkContentsSigners(multi=${activeSignatures.size})"
+        } else if (!signingInfo.apkContentsSigners.isNullOrEmpty()) {
+          "signingInfo.apkContentsSigners(pastSigners=${signingInfo.hasPastSigningCertificates()})"
+        } else {
+          "signingInfo.signingCertificateHistory"
+        }
+        ApkSigningDiagnostics(
+          sha1 = sha1List.joinToString(" | "),
+          sha256 = sha256List.joinToString(" | "),
+          certSource = source
+        )
+      } else {
+        @Suppress("DEPRECATION")
+        val pkgInfo = packageManager.getPackageInfo(
+          packageName,
+          PackageManager.GET_SIGNATURES
+        )
+        @Suppress("DEPRECATION")
+        val signatures = pkgInfo.signatures?.filterNotNull().orEmpty()
+        if (signatures.isEmpty()) {
+          return ApkSigningDiagnostics(
+            sha1 = "(no legacy signatures)",
+            sha256 = "(no legacy signatures)",
+            certSource = "API${Build.VERSION.SDK_INT}:legacy_empty"
+          )
+        }
+        ApkSigningDiagnostics(
+          sha1 = signatures.joinToString(" | ") { formatCertDigest(it.toByteArray(), "SHA-1") },
+          sha256 = signatures.joinToString(" | ") { formatCertDigest(it.toByteArray(), "SHA-256") },
+          certSource = "legacy.GET_SIGNATURES"
+        )
+      }
+    } catch (e: Exception) {
+      val err = "(error: ${e::class.java.simpleName}: ${e.message})"
+      ApkSigningDiagnostics(sha1 = err, sha256 = err, certSource = "error")
     }
   }
 
@@ -334,10 +426,20 @@ class MainActivity : ComponentActivity() {
           Log.w(TAG, "signInWithGoogle ignored: request already in flight.")
           return@runOnUiThread
         }
+        val runtimeDefaultWebClientId = getRawStringResource("default_web_client_id")
+        val runtimeGoogleWebClientId = getRawStringResource("google_web_client_id")
+        val signingDiag = getInstalledApkSigningDiagnostics()
         val webClientId = resolveGoogleWebClientId()
         val diag = JSONObject().apply {
           put("nativeBuildVersion", DIAG_BUILD_VERSION)
           put("packageName", packageName)
+          put("runtimePackageName", packageName)
+          put("runtimeAndroidSdkInt", Build.VERSION.SDK_INT)
+          put("runtimeApkSha1", signingDiag.sha1)
+          put("runtimeApkSha256", signingDiag.sha256)
+          put("runtimeSigningCertSource", signingDiag.certSource)
+          put("runtimeDefaultWebClientId", runtimeDefaultWebClientId)
+          put("runtimeGoogleWebClientId", runtimeGoogleWebClientId)
           put("webClientIdPresent", webClientId.isNotEmpty())
           put("webClientIdMasked", maskClientId(webClientId))
           put("primaryOption", "GetGoogleIdOption(filterByAuthorized=false)")
@@ -348,7 +450,10 @@ class MainActivity : ComponentActivity() {
           put("idTokenReceived", false)
           put("audienceValidationPassed", false)
         }
-        Log.i(TAG, "WebAppBridge.signInWithGoogle() build=$DIAG_BUILD_VERSION package=$packageName webClientIdPresent=${webClientId.isNotEmpty()}")
+        Log.i(
+          TAG,
+          "WebAppBridge.signInWithGoogle() build=$DIAG_BUILD_VERSION package=$packageName sdk=${Build.VERSION.SDK_INT} sha1=${signingDiag.sha1} sha256=${signingDiag.sha256} certSource=${signingDiag.certSource} default_web_client_id=$runtimeDefaultWebClientId google_web_client_id=$runtimeGoogleWebClientId"
+        )
         if (webClientId.isEmpty()) {
           diag.put("nativeErrorCode", "ANDROID_MISSING_WEB_CLIENT_ID")
           diag.put("nativeErrorMessage", "Web Client ID resource missing or empty.")

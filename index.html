@@ -5996,7 +5996,7 @@
       });
     }
 
-    const WEB_DIAG_BUILD_VERSION = "Web-GS-20261224-b5";
+    const WEB_DIAG_BUILD_VERSION = "Web-GS-20261224-b6";
     const authGoogleDiagBoxEl = document.getElementById("authGoogleDiagBox");
     const authGoogleDiagTextEl = document.getElementById("authGoogleDiagText");
     const copyGoogleDiagBtn = document.getElementById("copyGoogleDiagBtn");
@@ -6020,6 +6020,8 @@
     function formatGoogleDiagReport(diag) {
       const lines = [
         `Build: ${diag.nativeBuildVersion || getNativeDiagBuildVersion()} | ${WEB_DIAG_BUILD_VERSION}`,
+        `Credential Option Used: ${diag.credentialOptionUsed || "n/a"}`,
+        `Fallback Attempted: ${diag.fallbackAttempted ? "YES" : "NO"}`,
         `Credential Flow: ${diag.credentialFlow || "n/a"}`,
         `GetCredentialResponse Received: ${diag.getCredentialResponseReceived ? "YES" : "NO"}${diag.credentialType ? ` (${diag.credentialType})` : ""}`,
         `Google ID Token Received: ${diag.idTokenReceived ? `YES (len=${diag.idTokenLength || 0})` : "NO"}`,
@@ -6028,14 +6030,14 @@
         `Firebase signInWithCredential Started: ${diag.firebaseSignInStarted ? "YES" : "NO"}`,
         `Firebase Auth Result: ${diag.firebaseAuthResult || "NOT_STARTED"}`
       ];
-      if (diag.primaryFlowError) lines.push(`Primary Flow Note: ${diag.primaryFlowError}`);
+      if (diag.primaryFlowError) lines.push(`Primary Option Error: ${diag.primaryFlowError}`);
       if (diag.nativeErrorClass || diag.nativeErrorType || diag.nativeErrorCode || diag.nativeErrorMessage) {
-        lines.push(`Native Error Class: ${diag.nativeErrorClass || "n/a"}`);
-        lines.push(`Native Error Type: ${diag.nativeErrorType || "n/a"}`);
-        lines.push(`Native Error Code: ${diag.nativeErrorCode || "n/a"}`);
-        lines.push(`Native Error Message: ${diag.nativeErrorMessage || "n/a"}`);
+        lines.push(`${diag.fallbackAttempted ? "Fallback " : ""}Native Error Class: ${diag.nativeErrorClass || "n/a"}`);
+        lines.push(`${diag.fallbackAttempted ? "Fallback " : ""}Native Error Type: ${diag.nativeErrorType || "n/a"}`);
+        lines.push(`${diag.fallbackAttempted ? "Fallback " : ""}Native Error Code: ${diag.nativeErrorCode || "n/a"}`);
+        lines.push(`${diag.fallbackAttempted ? "Fallback " : ""}Native Error Message: ${diag.nativeErrorMessage || "n/a"}`);
         if (diag.nativeErrorCause && diag.nativeErrorCause !== "none") {
-          lines.push(`Native Cause: ${diag.nativeErrorCause}`);
+          lines.push(`${diag.fallbackAttempted ? "Fallback " : ""}Native Cause: ${diag.nativeErrorCause}`);
         }
       }
       if (diag.firebaseErrorCode || diag.firebaseErrorMessage) {

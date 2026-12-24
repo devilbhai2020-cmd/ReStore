@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
 
   companion object {
     private const val TAG = "ReStoreGoogleAuth"
-    private const val DIAG_BUILD_VERSION = "ReStore-GS-20261224-b5"
+    private const val DIAG_BUILD_VERSION = "ReStore-GS-20261224-b6"
   }
 
   private data class PendingGoogleAuthResult(
@@ -340,6 +340,9 @@ class MainActivity : ComponentActivity() {
           put("packageName", packageName)
           put("webClientIdPresent", webClientId.isNotEmpty())
           put("webClientIdMasked", maskClientId(webClientId))
+          put("primaryOption", "GetGoogleIdOption(filterByAuthorized=false)")
+          put("fallbackAttempted", false)
+          put("credentialOptionUsed", "not_started")
           put("credentialFlow", "not_started")
           put("getCredentialResponseReceived", false)
           put("idTokenReceived", false)
@@ -362,29 +365,47 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
           try {
             val credentialManager = CredentialManager.create(this@MainActivity)
+            var fallbackAttempted = false
+            diag.put("credentialOptionUsed", "GetGoogleIdOption")
             diag.put("credentialFlow", "GetGoogleIdOption(filterByAuthorized=false)")
+
             val result: GetCredentialResponse = try {
               requestCredentialWithGoogleIdOption(credentialManager, webClientId)
-            } catch (primaryErr: NoCredentialException) {
-              Log.w(
-                TAG,
-                "GetGoogleIdOption returned NoCredentialException (${primaryErr.errorMessage}); falling back to GetSignInWithGoogleOption.",
-                primaryErr
-              )
-              diag.put("primaryFlowError", "NoCredentialException: ${primaryErr.errorMessage ?: primaryErr.type}")
-              diag.put("credentialFlow", "GetGoogleIdOption(NoCredential) -> GetSignInWithGoogleOption")
-              requestCredentialWithButtonOption(credentialManager, webClientId)
             } catch (primaryErr: GetCredentialException) {
-              if (primaryErr is GetCredentialCancellationException) {
+              val isUserCanceledType =
+                primaryErr is GetCredentialCancellationException ||
+                  primaryErr.type == "android.credentials.GetCredentialException.TYPE_USER_CANCELED"
+              val primaryDetail = (primaryErr.errorMessage?.toString() ?: primaryErr.message ?: "(empty)").trim()
+              val primaryCause = primaryErr.cause?.let { "${it::class.java.simpleName}: ${it.message}" } ?: "none"
+              val primarySummary =
+                "${primaryErr::class.java.simpleName} | type=${primaryErr.type} | msg=$primaryDetail | cause=$primaryCause"
+              diag.put("primaryFlowError", primarySummary)
+
+              val shouldFallback = !fallbackAttempted && (
+                isUserCanceledType ||
+                  primaryErr is NoCredentialException ||
+                  primaryErr is GetCredentialInterruptedException ||
+                  primaryErr is GetCredentialCustomException ||
+                  primaryErr is GetCredentialProviderConfigurationException ||
+                  primaryErr is GetCredentialUnsupportedException
+                )
+
+              if (!shouldFallback) {
                 throw primaryErr
               }
+
+              fallbackAttempted = true
+              diag.put("fallbackAttempted", true)
+              diag.put("credentialOptionUsed", "GetSignInWithGoogleOption(fallback)")
+              diag.put(
+                "credentialFlow",
+                "GetGoogleIdOption(${primaryErr::class.java.simpleName}) -> GetSignInWithGoogleOption(single-fallback)"
+              )
               Log.w(
                 TAG,
-                "GetGoogleIdOption failed (${primaryErr::class.java.simpleName}, type=${primaryErr.type}, msg=${primaryErr.errorMessage}); trying GetSignInWithGoogleOption fallback.",
+                "Primary GetGoogleIdOption failed ($primarySummary); attempting GetSignInWithGoogleOption fallback ONCE (isUserCanceledType=$isUserCanceledType).",
                 primaryErr
               )
-              diag.put("primaryFlowError", "${primaryErr::class.java.simpleName}(${primaryErr.type}): ${primaryErr.errorMessage ?: primaryErr.message}")
-              diag.put("credentialFlow", "GetGoogleIdOption(${primaryErr::class.java.simpleName}) -> GetSignInWithGoogleOption")
               requestCredentialWithButtonOption(credentialManager, webClientId)
             }
 
@@ -392,7 +413,10 @@ class MainActivity : ComponentActivity() {
             val credential = result.credential
             diag.put("credentialClass", credential::class.java.name)
             diag.put("credentialType", credential.type)
-            Log.i(TAG, "GetCredentialResponse received: class=${credential::class.java.name}, type=${credential.type}")
+            Log.i(
+              TAG,
+              "GetCredentialResponse received via ${diag.optString("credentialOptionUsed")} (fallbackAttempted=$fallbackAttempted): class=${credential::class.java.name}, type=${credential.type}"
+            )
 
             if (credential is CustomCredential &&
               credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL

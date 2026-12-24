@@ -59,12 +59,14 @@ class MainActivity : ComponentActivity() {
 
   companion object {
     private const val TAG = "ReStoreGoogleAuth"
+    private const val DIAG_BUILD_VERSION = "ReStore-GS-20261224-b5"
   }
 
   private data class PendingGoogleAuthResult(
     val idToken: String?,
     val errorMsg: String?,
-    val errorCode: String?
+    val errorCode: String?,
+    val diagJson: String?
   )
 
   private var pendingGeoOrigin: String? = null
@@ -108,10 +110,20 @@ class MainActivity : ComponentActivity() {
     return ""
   }
 
-  private fun verifyGoogleIdTokenAudience(idToken: String, expectedClientId: String): String? {
+  private fun maskClientId(clientId: String): String {
+    if (clientId.length <= 28) return clientId
+    return "${clientId.take(16)}...${clientId.takeLast(28)}"
+  }
+
+  private fun verifyGoogleIdTokenAudience(
+    idToken: String,
+    expectedClientId: String,
+    diag: JSONObject
+  ): String? {
     return try {
       val parts = idToken.split(".")
       if (parts.size < 2) {
+        diag.put("audienceValidationPassed", false)
         return "Google ID token format is invalid (segments=${parts.size})."
       }
       val payloadBytes = Base64.decode(parts[1], Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
@@ -121,16 +133,23 @@ class MainActivity : ComponentActivity() {
       val iss = payloadJson.optString("iss", "")
       val emailVerified = payloadJson.optBoolean("email_verified", false)
       val exp = payloadJson.optLong("exp", 0L)
+      val matches = aud == expectedClientId
+      diag.put("tokenAudMasked", maskClientId(aud))
+      diag.put("tokenAzpMasked", maskClientId(azp))
+      diag.put("tokenIss", iss)
+      diag.put("tokenEmailVerified", emailVerified)
+      diag.put("audienceValidationPassed", matches)
       Log.i(
         TAG,
-        "Decoded Google ID token claims: iss=$iss aud=$aud azp=$azp email_verified=$emailVerified exp=$exp"
+        "Decoded Google ID token claims: iss=$iss aud=$aud azp=$azp email_verified=$emailVerified exp=$exp matches=$matches"
       )
-      if (aud != expectedClientId) {
-        "Google ID token audience mismatch (aud=$aud, expected=$expectedClientId)."
+      if (!matches) {
+        "Google ID token audience mismatch (aud=${maskClientId(aud)}, expected=${maskClientId(expectedClientId)})."
       } else {
         null
       }
     } catch (e: Exception) {
+      diag.put("audienceValidationPassed", false)
       Log.e(TAG, "Failed to inspect Google ID token payload", e)
       "Unable to inspect Google ID token claims: ${e.message ?: "decode error"}"
     }
@@ -138,7 +157,7 @@ class MainActivity : ComponentActivity() {
 
   private fun isGenuineUserCancellation(e: GetCredentialCancellationException): Boolean {
     val detail = (e.errorMessage?.toString() ?: e.message ?: "").trim().lowercase()
-    if (detail.isEmpty()) return true
+    if (detail.isEmpty()) return false
     val nonCancelMarkers = listOf(
       "sync account",
       "developer",
@@ -164,61 +183,70 @@ class MainActivity : ComponentActivity() {
   }
 
   private fun formatCredentialException(e: GetCredentialException): Pair<String, String> {
+    val exClass = e::class.java.simpleName
     val type = e.type
     val detail = (e.errorMessage?.toString() ?: e.message ?: "").trim()
+    val causeText = e.cause?.let { "${it::class.java.simpleName}: ${it.message}" } ?: "none"
     return when (e) {
       is GetCredentialCancellationException -> {
         if (isGenuineUserCancellation(e)) {
-          "ANDROID_GOOGLE_CANCELLED" to "Google sign-in was cancelled."
+          "ANDROID_CREDENTIAL_CANCELLATION" to
+            "Native Credential Manager cancelled [$exClass | type=$type | errorMessage=${detail.ifEmpty { "(empty)" }} | cause=$causeText]. If you selected an account and did not press Back, Play Services cancelled internally."
         } else {
           "ANDROID_GOOGLE_PLAY_SERVICES_ERROR" to
-            "Google Sign-In failed in Play Services ($type): ${detail.ifEmpty { "Unknown Play Services error" }}"
+            "Play Services Google Sign-In error [$exClass | type=$type | errorMessage=${detail.ifEmpty { "(empty)" }} | cause=$causeText]"
         }
       }
       is NoCredentialException -> {
         "ANDROID_NO_CREDENTIAL" to
-          "No eligible Google account/credential found (${detail.ifEmpty { type }}). Check device Google account, Play Services, and Firebase SHA-1."
+          "No eligible Google credential [$exClass | type=$type | errorMessage=${detail.ifEmpty { "(empty)" }}]"
       }
       is GetCredentialInterruptedException -> {
         "ANDROID_CREDENTIAL_INTERRUPTED" to
-          "Google Sign-In was interrupted (${detail.ifEmpty { type }}). Please tap Continue with Google again."
+          "Google Sign-In interrupted [$exClass | type=$type | errorMessage=${detail.ifEmpty { "(empty)" }}]"
       }
       is GetCredentialProviderConfigurationException -> {
         "ANDROID_PROVIDER_CONFIG_ERROR" to
-          "Google Credential Provider is misconfigured (${detail.ifEmpty { type }})."
+          "Google Credential Provider misconfigured [$exClass | type=$type | errorMessage=${detail.ifEmpty { "(empty)" }}]"
       }
       is GetCredentialUnsupportedException -> {
         "ANDROID_CREDENTIAL_UNSUPPORTED" to
-          "Credential Manager is unsupported on this device (${detail.ifEmpty { type }})."
+          "Credential Manager unsupported [$exClass | type=$type | errorMessage=${detail.ifEmpty { "(empty)" }}]"
       }
       is GetCredentialCustomException -> {
         "ANDROID_CREDENTIAL_CUSTOM_ERROR" to
-          "Google Sign-In error [$type]: ${detail.ifEmpty { "Custom credential error" }}"
+          "Custom credential error [$exClass | type=$type | errorMessage=${detail.ifEmpty { "(empty)" }}]"
       }
       else -> {
         "ANDROID_CREDENTIAL_ERROR" to
-          "Google Credential Manager failed (${e::class.java.simpleName}, $type): ${detail.ifEmpty { "Unknown error" }}"
+          "Credential Manager failed [$exClass | type=$type | errorMessage=${detail.ifEmpty { "(empty)" }} | cause=$causeText]"
       }
     }
   }
 
-  private fun notifyWebGoogleSignInResult(idToken: String?, errorMsg: String?, errorCode: String? = null) {
+  private fun notifyWebGoogleSignInResult(
+    idToken: String?,
+    errorMsg: String?,
+    errorCode: String? = null,
+    diagJson: String? = null
+  ) {
     val tokenJs = if (idToken != null) JSONObject.quote(idToken) else "null"
     val errorJs = if (errorMsg != null) JSONObject.quote(errorMsg) else "null"
     val codeJs = if (errorCode != null) JSONObject.quote(errorCode) else "null"
+    val diagJs = if (diagJson != null) JSONObject.quote(diagJson) else "null"
 
     runOnUiThread {
       val view = webViewInstance
       if (view == null) {
         Log.w(TAG, "WebView is null; queueing Google Sign-In result until WebView is attached.")
-        pendingGoogleAuthResult = PendingGoogleAuthResult(idToken, errorMsg, errorCode)
+        pendingGoogleAuthResult = PendingGoogleAuthResult(idToken, errorMsg, errorCode, diagJson)
         return@runOnUiThread
       }
 
       val script = """
         (function() {
           if (typeof window.onAndroidGoogleSignInResult === 'function') {
-            window.onAndroidGoogleSignInResult($tokenJs, $errorJs, $codeJs);
+            window.onAndroidGoogleSignInResult($tokenJs, $errorJs, $codeJs, $diagJs);
             return 'dispatched';
           }
           return 'missing_handler';
@@ -229,7 +257,7 @@ class MainActivity : ComponentActivity() {
         view.evaluateJavascript(script) { evalResult ->
           Log.i(TAG, "evaluateJavascript(onAndroidGoogleSignInResult) -> $evalResult (hasToken=${!idToken.isNullOrEmpty()}, errorCode=$errorCode)")
           if (evalResult == "\"missing_handler\"" || evalResult == "null") {
-            pendingGoogleAuthResult = PendingGoogleAuthResult(idToken, errorMsg, errorCode)
+            pendingGoogleAuthResult = PendingGoogleAuthResult(idToken, errorMsg, errorCode, diagJson)
           }
         }
       }
@@ -274,6 +302,11 @@ class MainActivity : ComponentActivity() {
 
   inner class WebAppBridge {
     @JavascriptInterface
+    fun getDiagnosticBuildVersion(): String {
+      return DIAG_BUILD_VERSION
+    }
+
+    @JavascriptInterface
     fun hasLocationPermission(): Boolean {
       return this@MainActivity.hasLocationPermission()
     }
@@ -302,12 +335,25 @@ class MainActivity : ComponentActivity() {
           return@runOnUiThread
         }
         val webClientId = resolveGoogleWebClientId()
-        Log.i(TAG, "WebAppBridge.signInWithGoogle() called; package=$packageName, webClientIdPresent=${webClientId.isNotEmpty()}")
+        val diag = JSONObject().apply {
+          put("nativeBuildVersion", DIAG_BUILD_VERSION)
+          put("packageName", packageName)
+          put("webClientIdPresent", webClientId.isNotEmpty())
+          put("webClientIdMasked", maskClientId(webClientId))
+          put("credentialFlow", "not_started")
+          put("getCredentialResponseReceived", false)
+          put("idTokenReceived", false)
+          put("audienceValidationPassed", false)
+        }
+        Log.i(TAG, "WebAppBridge.signInWithGoogle() build=$DIAG_BUILD_VERSION package=$packageName webClientIdPresent=${webClientId.isNotEmpty()}")
         if (webClientId.isEmpty()) {
+          diag.put("nativeErrorCode", "ANDROID_MISSING_WEB_CLIENT_ID")
+          diag.put("nativeErrorMessage", "Web Client ID resource missing or empty.")
           notifyWebGoogleSignInResult(
             null,
             "Android Google Sign-In needs your Firebase Web Client ID. Enable Google Sign-In in Firebase Console -> Authentication -> Sign-in method -> Google, then add app/google-services.json or set google_web_client_id in strings.xml.",
-            "ANDROID_MISSING_WEB_CLIENT_ID"
+            "ANDROID_MISSING_WEB_CLIENT_ID",
+            diag.toString()
           )
           return@runOnUiThread
         }
@@ -316,6 +362,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
           try {
             val credentialManager = CredentialManager.create(this@MainActivity)
+            diag.put("credentialFlow", "GetGoogleIdOption(filterByAuthorized=false)")
             val result: GetCredentialResponse = try {
               requestCredentialWithGoogleIdOption(credentialManager, webClientId)
             } catch (primaryErr: NoCredentialException) {
@@ -324,6 +371,8 @@ class MainActivity : ComponentActivity() {
                 "GetGoogleIdOption returned NoCredentialException (${primaryErr.errorMessage}); falling back to GetSignInWithGoogleOption.",
                 primaryErr
               )
+              diag.put("primaryFlowError", "NoCredentialException: ${primaryErr.errorMessage ?: primaryErr.type}")
+              diag.put("credentialFlow", "GetGoogleIdOption(NoCredential) -> GetSignInWithGoogleOption")
               requestCredentialWithButtonOption(credentialManager, webClientId)
             } catch (primaryErr: GetCredentialException) {
               if (primaryErr is GetCredentialCancellationException) {
@@ -334,32 +383,45 @@ class MainActivity : ComponentActivity() {
                 "GetGoogleIdOption failed (${primaryErr::class.java.simpleName}, type=${primaryErr.type}, msg=${primaryErr.errorMessage}); trying GetSignInWithGoogleOption fallback.",
                 primaryErr
               )
+              diag.put("primaryFlowError", "${primaryErr::class.java.simpleName}(${primaryErr.type}): ${primaryErr.errorMessage ?: primaryErr.message}")
+              diag.put("credentialFlow", "GetGoogleIdOption(${primaryErr::class.java.simpleName}) -> GetSignInWithGoogleOption")
               requestCredentialWithButtonOption(credentialManager, webClientId)
             }
 
+            diag.put("getCredentialResponseReceived", true)
             val credential = result.credential
+            diag.put("credentialClass", credential::class.java.name)
+            diag.put("credentialType", credential.type)
             Log.i(TAG, "GetCredentialResponse received: class=${credential::class.java.name}, type=${credential.type}")
+
             if (credential is CustomCredential &&
               credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
             ) {
               val googleCred = GoogleIdTokenCredential.createFrom(credential.data)
               val idToken = googleCred.idToken
+              diag.put("idTokenReceived", idToken.isNotBlank())
+              diag.put("idTokenLength", idToken.length)
               Log.i(TAG, "GoogleIdTokenCredential parsed: id=${googleCred.id}, tokenLen=${idToken.length}")
               if (idToken.isBlank()) {
-                notifyWebGoogleSignInResult(null, "Google returned an empty ID token.", "ANDROID_EMPTY_ID_TOKEN")
+                diag.put("nativeErrorCode", "ANDROID_EMPTY_ID_TOKEN")
+                notifyWebGoogleSignInResult(null, "Google returned an empty ID token.", "ANDROID_EMPTY_ID_TOKEN", diag.toString())
                 return@launch
               }
-              val audienceError = verifyGoogleIdTokenAudience(idToken, webClientId)
+              val audienceError = verifyGoogleIdTokenAudience(idToken, webClientId, diag)
               if (audienceError != null) {
                 Log.e(TAG, audienceError)
-                notifyWebGoogleSignInResult(null, audienceError, "ANDROID_TOKEN_AUDIENCE_MISMATCH")
+                diag.put("nativeErrorCode", "ANDROID_TOKEN_AUDIENCE_MISMATCH")
+                diag.put("nativeErrorMessage", audienceError)
+                notifyWebGoogleSignInResult(null, audienceError, "ANDROID_TOKEN_AUDIENCE_MISMATCH", diag.toString())
                 return@launch
               }
-              notifyWebGoogleSignInResult(idToken, null, null)
+              notifyWebGoogleSignInResult(idToken, null, null, diag.toString())
             } else {
               val msg = "Unexpected credential returned: ${credential::class.java.simpleName} (${credential.type})"
               Log.e(TAG, msg)
-              notifyWebGoogleSignInResult(null, msg, "ANDROID_UNEXPECTED_CREDENTIAL_TYPE")
+              diag.put("nativeErrorCode", "ANDROID_UNEXPECTED_CREDENTIAL_TYPE")
+              diag.put("nativeErrorMessage", msg)
+              notifyWebGoogleSignInResult(null, msg, "ANDROID_UNEXPECTED_CREDENTIAL_TYPE", diag.toString())
             }
           } catch (e: GetCredentialException) {
             Log.e(
@@ -368,20 +430,34 @@ class MainActivity : ComponentActivity() {
               e
             )
             val (code, userMsg) = formatCredentialException(e)
-            notifyWebGoogleSignInResult(null, userMsg, code)
+            diag.put("nativeErrorClass", e::class.java.name)
+            diag.put("nativeErrorType", e.type)
+            diag.put("nativeErrorCode", code)
+            diag.put("nativeErrorMessage", (e.errorMessage?.toString() ?: e.message ?: "(empty)").trim())
+            diag.put("nativeErrorCause", e.cause?.let { "${it::class.java.simpleName}: ${it.message}" } ?: "none")
+            notifyWebGoogleSignInResult(null, userMsg, code, diag.toString())
           } catch (e: GoogleIdTokenParsingException) {
             Log.e(TAG, "GoogleIdTokenParsingException: ${e.message}", e)
+            diag.put("nativeErrorClass", e::class.java.name)
+            diag.put("nativeErrorCode", "ANDROID_ID_TOKEN_PARSE_ERROR")
+            diag.put("nativeErrorMessage", e.message ?: "parse error")
             notifyWebGoogleSignInResult(
               null,
               "Invalid Google ID token received: ${e.message ?: "parse error"}",
-              "ANDROID_ID_TOKEN_PARSE_ERROR"
+              "ANDROID_ID_TOKEN_PARSE_ERROR",
+              diag.toString()
             )
           } catch (e: Exception) {
             Log.e(TAG, "Unexpected Google Sign-In failure: ${e::class.java.simpleName}: ${e.message}", e)
+            diag.put("nativeErrorClass", e::class.java.name)
+            diag.put("nativeErrorCode", "ANDROID_GOOGLE_UNEXPECTED_ERROR")
+            diag.put("nativeErrorMessage", e.message ?: "Unknown error")
+            diag.put("nativeErrorCause", e.cause?.let { "${it::class.java.simpleName}: ${it.message}" } ?: "none")
             notifyWebGoogleSignInResult(
               null,
               "Google sign-in failed (${e::class.java.simpleName}): ${e.message ?: "Unknown error"}",
-              "ANDROID_GOOGLE_UNEXPECTED_ERROR"
+              "ANDROID_GOOGLE_UNEXPECTED_ERROR",
+              diag.toString()
             )
           } finally {
             isGoogleSignInRunning = false
@@ -545,7 +621,7 @@ class MainActivity : ComponentActivity() {
                     val queued = pendingGoogleAuthResult
                     if (queued != null) {
                       pendingGoogleAuthResult = null
-                      notifyWebGoogleSignInResult(queued.idToken, queued.errorMsg, queued.errorCode)
+                      notifyWebGoogleSignInResult(queued.idToken, queued.errorMsg, queued.errorCode, queued.diagJson)
                     }
                   }
                 }

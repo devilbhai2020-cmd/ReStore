@@ -2301,7 +2301,17 @@
         <div class="auth-page-error" id="authPageError" role="alert" aria-live="assertive"></div>
         <div class="auth-page-success" id="authPageSuccess" role="status" aria-live="polite"></div>
 
+        <div id="authGoogleDiagBox" class="hidden" style="margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#0F172A;color:#E2E8F0;font-family:monospace;font-size:11.5px;line-height:1.45;border:1px solid #334155;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+            <strong style="color:#34D399;font-size:12px;">Google Sign-In Diagnostics</strong>
+            <button type="button" id="copyGoogleDiagBtn" style="background:#1E293B;color:#F8FAFC;border:1px solid #475569;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">Copy</button>
+          </div>
+          <pre id="authGoogleDiagText" style="margin:0;white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:11px;"></pre>
+        </div>
+
         <button class="auth-page-btn" id="authSubmitBtn" type="button">Login</button>
+
+        <div id="authBuildBadge" style="margin-top:12px;text-align:center;font-size:11px;color:#64748B;font-family:monospace;"></div>
       </div>
     </div>
   </section>
@@ -5986,13 +5996,90 @@
       });
     }
 
+    const WEB_DIAG_BUILD_VERSION = "Web-GS-20261224-b5";
+    const authGoogleDiagBoxEl = document.getElementById("authGoogleDiagBox");
+    const authGoogleDiagTextEl = document.getElementById("authGoogleDiagText");
+    const copyGoogleDiagBtn = document.getElementById("copyGoogleDiagBtn");
+    const authBuildBadgeEl = document.getElementById("authBuildBadge");
+
+    function getNativeDiagBuildVersion() {
+      try {
+        if (window.AndroidBridge && typeof window.AndroidBridge.getDiagnosticBuildVersion === "function") {
+          return window.AndroidBridge.getDiagnosticBuildVersion() || "NativeBridge(no-version)";
+        }
+      } catch {}
+      return window.AndroidBridge ? "NativeBridge(legacy)" : "WebBrowser";
+    }
+
+    function updateAuthBuildBadge() {
+      if (!authBuildBadgeEl) return;
+      authBuildBadgeEl.textContent = `Build: ${getNativeDiagBuildVersion()} | ${WEB_DIAG_BUILD_VERSION}`;
+    }
+    updateAuthBuildBadge();
+
+    function formatGoogleDiagReport(diag) {
+      const lines = [
+        `Build: ${diag.nativeBuildVersion || getNativeDiagBuildVersion()} | ${WEB_DIAG_BUILD_VERSION}`,
+        `Credential Flow: ${diag.credentialFlow || "n/a"}`,
+        `GetCredentialResponse Received: ${diag.getCredentialResponseReceived ? "YES" : "NO"}${diag.credentialType ? ` (${diag.credentialType})` : ""}`,
+        `Google ID Token Received: ${diag.idTokenReceived ? `YES (len=${diag.idTokenLength || 0})` : "NO"}`,
+        `Audience Validation Passed: ${diag.audienceValidationPassed ? "YES" : "NO"}${diag.tokenAudMasked ? ` (aud=${diag.tokenAudMasked})` : ""}`,
+        `JS Callback Invoked: ${diag.jsCallbackInvoked ? "YES" : "NO"}`,
+        `Firebase signInWithCredential Started: ${diag.firebaseSignInStarted ? "YES" : "NO"}`,
+        `Firebase Auth Result: ${diag.firebaseAuthResult || "NOT_STARTED"}`
+      ];
+      if (diag.primaryFlowError) lines.push(`Primary Flow Note: ${diag.primaryFlowError}`);
+      if (diag.nativeErrorClass || diag.nativeErrorType || diag.nativeErrorCode || diag.nativeErrorMessage) {
+        lines.push(`Native Error Class: ${diag.nativeErrorClass || "n/a"}`);
+        lines.push(`Native Error Type: ${diag.nativeErrorType || "n/a"}`);
+        lines.push(`Native Error Code: ${diag.nativeErrorCode || "n/a"}`);
+        lines.push(`Native Error Message: ${diag.nativeErrorMessage || "n/a"}`);
+        if (diag.nativeErrorCause && diag.nativeErrorCause !== "none") {
+          lines.push(`Native Cause: ${diag.nativeErrorCause}`);
+        }
+      }
+      if (diag.firebaseErrorCode || diag.firebaseErrorMessage) {
+        lines.push(`Firebase Error Code: ${diag.firebaseErrorCode || "n/a"}`);
+        lines.push(`Firebase Error Message: ${diag.firebaseErrorMessage || "n/a"}`);
+      }
+      return lines.join("\n");
+    }
+
+    function showGoogleDiagPanel(diag) {
+      if (!authGoogleDiagBoxEl || !authGoogleDiagTextEl) return;
+      if (!diag) {
+        authGoogleDiagTextEl.textContent = "";
+        authGoogleDiagBoxEl.classList.add("hidden");
+        return;
+      }
+      authGoogleDiagTextEl.textContent = formatGoogleDiagReport(diag);
+      authGoogleDiagBoxEl.classList.remove("hidden");
+    }
+
+    if (copyGoogleDiagBtn) {
+      copyGoogleDiagBtn.addEventListener("click", async () => {
+        const text = authGoogleDiagTextEl ? authGoogleDiagTextEl.textContent : "";
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast("Diagnostics copied!", "info");
+        } catch {
+          showToast("Select and copy the diagnostics text.", "info");
+        }
+      });
+    }
+
     let pendingAndroidGoogleResolve = null;
     let pendingAndroidGoogleTimeoutId = null;
 
-    window.onAndroidGoogleSignInResult = function (idToken, errorMsg, errorCode) {
+    window.onAndroidGoogleSignInResult = function (idToken, errorMsg, errorCode, diagJson) {
       if (pendingAndroidGoogleTimeoutId) {
         clearTimeout(pendingAndroidGoogleTimeoutId);
         pendingAndroidGoogleTimeoutId = null;
+      }
+      let nativeDiag = {};
+      if (diagJson) {
+        try { nativeDiag = JSON.parse(diagJson); } catch {}
       }
       const resolver = pendingAndroidGoogleResolve;
       pendingAndroidGoogleResolve = null;
@@ -6000,27 +6087,32 @@
         hasToken: Boolean(idToken && String(idToken).trim()),
         tokenLength: idToken ? String(idToken).length : 0,
         errorCode: errorCode || null,
-        errorMsg: errorMsg || null
+        errorMsg: errorMsg || null,
+        nativeDiag
       });
       if (typeof resolver === "function") {
         resolver({
           idToken: idToken || null,
           errorMsg: errorMsg || null,
-          errorCode: errorCode || null
+          errorCode: errorCode || null,
+          nativeDiag
         });
       }
     };
 
-    function requestAndroidGoogleIdToken() {
+    function requestAndroidGoogleIdToken(diagState) {
       return new Promise((resolve, reject) => {
         if (pendingAndroidGoogleResolve) {
           pendingAndroidGoogleResolve({
             idToken: null,
             errorMsg: "Google sign-in request replaced.",
-            errorCode: "ANDROID_REQUEST_REPLACED"
+            errorCode: "ANDROID_REQUEST_REPLACED",
+            nativeDiag: {}
           });
         }
-        pendingAndroidGoogleResolve = ({ idToken, errorMsg, errorCode }) => {
+        pendingAndroidGoogleResolve = ({ idToken, errorMsg, errorCode, nativeDiag }) => {
+          Object.assign(diagState, nativeDiag || {});
+          diagState.jsCallbackInvoked = true;
           if (idToken && String(idToken).trim()) {
             resolve(String(idToken).trim());
           } else {
@@ -6036,8 +6128,9 @@
           if (resolver) {
             resolver({
               idToken: null,
-              errorMsg: "Google sign-in timed out. Please ensure Play Services and a Google account are available.",
-              errorCode: "ANDROID_SIGNIN_TIMEOUT"
+              errorMsg: "Google sign-in timed out waiting for Android bridge callback (45s).",
+              errorCode: "ANDROID_SIGNIN_TIMEOUT",
+              nativeDiag: { nativeErrorCode: "ANDROID_SIGNIN_TIMEOUT" }
             });
           }
         }, 45000);
@@ -6056,16 +6149,28 @@
     if (googleSignInBtn) {
       googleSignInBtn.addEventListener("click", async () => {
         setAuthPageError("");
+        showGoogleDiagPanel(null);
+        updateAuthBuildBadge();
         if (!state.firebaseReady || !state.auth) {
           setAuthPageError("Firebase is not initialized yet. Please wait.");
           return;
         }
+        const diagState = {
+          nativeBuildVersion: getNativeDiagBuildVersion(),
+          credentialFlow: "not_started",
+          getCredentialResponseReceived: false,
+          idTokenReceived: false,
+          audienceValidationPassed: false,
+          jsCallbackInvoked: false,
+          firebaseSignInStarted: false,
+          firebaseAuthResult: "NOT_STARTED"
+        };
         const textEl = document.getElementById("googleSignInText");
         googleSignInBtn.disabled = true;
         if (textEl) textEl.textContent = "Connecting to Google...";
         try {
           if (window.AndroidBridge && typeof window.AndroidBridge.signInWithGoogle === "function") {
-            const idToken = await requestAndroidGoogleIdToken();
+            const idToken = await requestAndroidGoogleIdToken(diagState);
             const googleAuth = window.firebase?.auth?.GoogleAuthProvider;
             if (!googleAuth || typeof googleAuth.credential !== "function") {
               const missingProviderErr = new Error("Firebase GoogleAuthProvider.credential() is unavailable.");
@@ -6078,18 +6183,22 @@
               badCredErr.code = "FIREBASE_CREDENTIAL_NULL";
               throw badCredErr;
             }
+            diagState.firebaseSignInStarted = true;
+            diagState.firebaseAuthResult = "STARTED";
             const cred = await state.auth.signInWithCredential(credential);
             if (!cred || !cred.user) {
               const noUserErr = new Error("Firebase signInWithCredential() succeeded without a user object.");
               noUserErr.code = "FIREBASE_NO_USER";
               throw noUserErr;
             }
+            diagState.firebaseAuthResult = `SUCCESS (uid=${cred.user.uid})`;
             console.info("[GoogleSignIn] Firebase signInWithCredential success", {
               uid: cred.user.uid,
               email: cred.user.email || "",
               providerId: cred.additionalUserInfo?.providerId || "google.com"
             });
             await syncCurrentUserProfile(cred.user);
+            showGoogleDiagPanel(null);
             closeAuthPage();
             switchNav("home");
             showToast("Signed in with Google!", "success");
@@ -6101,10 +6210,13 @@
             return;
           }
 
+          diagState.credentialFlow = "Browser signInWithPopup";
+          diagState.firebaseSignInStarted = true;
           const provider = new window.firebase.auth.GoogleAuthProvider();
           provider.setCustomParameters({ prompt: "select_account" });
           const cred = await state.auth.signInWithPopup(provider);
           if (cred && cred.user) {
+            diagState.firebaseAuthResult = `SUCCESS (uid=${cred.user.uid})`;
             await syncCurrentUserProfile(cred.user);
           }
           closeAuthPage();
@@ -6112,9 +6224,16 @@
           showToast("Signed in with Google!", "success");
         } catch (err) {
           const code = err && err.code ? String(err.code) : "";
+          const rawMessage = err && err.message ? String(err.message) : String(err);
+          if (diagState.firebaseSignInStarted) {
+            diagState.firebaseErrorCode = code || "(no code)";
+            diagState.firebaseErrorMessage = rawMessage;
+            diagState.firebaseAuthResult = `FAILED (${code || "unknown"})`;
+          }
           console.error("[GoogleSignIn] Failed", {
             code: code || "(no code)",
-            message: err && err.message ? err.message : String(err),
+            message: rawMessage,
+            diagState,
             error: err
           });
           const canRedirect = window.location.protocol === "http:" || window.location.protocol === "https:";
@@ -6128,10 +6247,14 @@
               console.error("[GoogleSignIn] signInWithRedirect failed", redirErr);
               setAuthPageError(formatFirebaseAuthError(redirErr));
             }
-          } else if (code === "ANDROID_GOOGLE_CANCELLED") {
-            setAuthPageError("Google sign-in was cancelled.");
           } else {
-            setAuthPageError(formatFirebaseAuthError(err));
+            const displayError = code.startsWith("ANDROID_")
+              ? `${rawMessage} (${code})`
+              : formatFirebaseAuthError(err);
+            setAuthPageError(displayError);
+            if (window.AndroidBridge) {
+              showGoogleDiagPanel(diagState);
+            }
           }
         } finally {
           googleSignInBtn.disabled = false;

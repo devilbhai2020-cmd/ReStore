@@ -1,4 +1,4 @@
-name: Build Android Release APK
+name: Build Android APK
 
 on:
   push:
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-release-apk:
+  build-apk:
     runs-on: ubuntu-latest
 
     steps:
@@ -25,7 +25,8 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Decode permanent release keystore and print SHA-1 / SHA-256
+      - name: Check signing secrets
+        id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -40,11 +41,28 @@ jobs:
           [ -z "${KEY_ALIAS:-}" ] && missing="${missing} KEY_ALIAS"
           [ -z "${KEY_PASSWORD:-}" ] && missing="${missing} KEY_PASSWORD"
 
-          if [ -n "$missing" ]; then
-            echo "::error::Missing required GitHub Secrets:${missing}"
-            echo "Add KEYSTORE_BASE64, STORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD in Repo Settings -> Secrets and variables -> Actions."
-            exit 1
+          if [ -z "$missing" ]; then
+            echo "has_release_secrets=true" >> "$GITHUB_OUTPUT"
+            echo "All 4 release keystore secrets found. Building permanently signed Release APK."
+          else
+            echo "has_release_secrets=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Missing GitHub Secrets:${missing}. Falling back to temporary debug keystore (assembleDebug). Google Sign-In will NOT work on this build."
+            {
+              echo "### Warning: Temporary Debug Build"
+              echo "Missing release signing secrets:\`${missing}\`."
+              echo "This build uses a temporary debug keystore, so **Google Sign-In will not work**. Add \`KEYSTORE_BASE64\`, \`STORE_PASSWORD\`, \`KEY_ALIAS\`, and \`KEY_PASSWORD\` in Repo Settings -> Secrets and variables -> Actions for permanent Release builds."
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Decode permanent release keystore and print SHA-1 / SHA-256
+        if: steps.signing.outputs.has_release_secrets == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
 
           KEYSTORE_FILE="${GITHUB_WORKSPACE}/my-upload-key.jks"
           printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_FILE"
@@ -74,6 +92,15 @@ jobs:
               -keypass "$KEY_PASSWORD"
           fi
 
+      - name: Prepare temporary debug keystore (fallback)
+        if: steps.signing.outputs.has_release_secrets != 'true'
+        run: |
+          set -euo pipefail
+          echo "::warning::This build uses a temporary debug signing key, so Google Sign-In will NOT work."
+          if [ ! -f "${GITHUB_WORKSPACE}/debug.keystore" ]; then
+            keytool -genkeypair -v -keystore "${GITHUB_WORKSPACE}/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
@@ -81,13 +108,15 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build Signed Release APK
+        if: steps.signing.outputs.has_release_secrets == 'true'
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleRelease --no-daemon
 
-      - name: Verify Signed APK Certificate Fingerprints
+      - name: Verify Signed Release APK Certificate Fingerprints
+        if: steps.signing.outputs.has_release_secrets == 'true'
         run: |
           set -euo pipefail
           APK_FILE=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
@@ -100,12 +129,27 @@ jobs:
           fi
 
       - name: Upload Release APK Artifact
+        if: steps.signing.outputs.has_release_secrets == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: restore-release-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
+      - name: Build Debug APK (Fallback)
+        if: steps.signing.outputs.has_release_secrets != 'true'
+        run: |
+          echo "::warning::Building fallback Debug APK with temporary signing key. Google Sign-In will not work on this APK."
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload Debug APK Artifact
+        if: steps.signing.outputs.has_release_secrets != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: restore-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
       - name: Clean up temporary keystore files
         if: always()
-        run: rm -f "${GITHUB_WORKSPACE}/my-upload-key.jks" /tmp/keytool_cert.txt
+        run: rm -f "${GITHUB_WORKSPACE}/my-upload-key.jks" "${GITHUB_WORKSPACE}/debug.keystore" /tmp/keytool_cert.txt

@@ -1,4 +1,4 @@
-name: Build Android Debug APK
+name: Build Android Release APK
 
 on:
   push:
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-debug-apk:
+  build-release-apk:
     runs-on: ubuntu-latest
 
     steps:
@@ -25,24 +25,87 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      - name: Decode permanent release keystore and print SHA-1 / SHA-256
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          missing=""
+          [ -z "${KEYSTORE_BASE64:-}" ] && missing="${missing} KEYSTORE_BASE64"
+          [ -z "${STORE_PASSWORD:-}" ] && missing="${missing} STORE_PASSWORD"
+          [ -z "${KEY_ALIAS:-}" ] && missing="${missing} KEY_ALIAS"
+          [ -z "${KEY_PASSWORD:-}" ] && missing="${missing} KEY_PASSWORD"
+
+          if [ -n "$missing" ]; then
+            echo "::error::Missing required GitHub Secrets:${missing}"
+            echo "Add KEYSTORE_BASE64, STORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD in Repo Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+          KEYSTORE_FILE="${GITHUB_WORKSPACE}/my-upload-key.jks"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_FILE"
+
+          echo "=== Release Keystore Certificate Details (SHA-1 & SHA-256) ==="
+          keytool -list -v \
+            -keystore "$KEYSTORE_FILE" \
+            -storepass "$STORE_PASSWORD" \
+            -alias "$KEY_ALIAS" | tee /tmp/keytool_cert.txt
+
+          SHA1_LINE=$(grep -E "^\s*SHA1:" /tmp/keytool_cert.txt | head -n 1 || true)
+          SHA256_LINE=$(grep -E "^\s*SHA256:" /tmp/keytool_cert.txt | head -n 1 || true)
+
+          {
+            echo "### Release Keystore Fingerprints"
+            echo "- \`${SHA1_LINE:-SHA1 not found}\`"
+            echo "- \`${SHA256_LINE:-SHA256 not found}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$KEY_ALIAS" != "upload" ]; then
+            echo "Remapping runner keystore alias to 'upload' to match app/build.gradle.kts..."
+            keytool -changealias \
+              -keystore "$KEYSTORE_FILE" \
+              -storepass "$STORE_PASSWORD" \
+              -alias "$KEY_ALIAS" \
+              -destalias "upload" \
+              -keypass "$KEY_PASSWORD"
+          fi
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-
-      - name: Prepare debug keystore
-        run: |
-          if [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          fi
 
       - name: Grant execute permission for Gradle wrapper
         run: chmod +x gradlew
 
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon
+      - name: Build Signed Release APK
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
 
-      - name: Upload Debug APK Artifact
+      - name: Verify Signed APK Certificate Fingerprints
+        run: |
+          set -euo pipefail
+          APK_FILE=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          echo "Built APK: $APK_FILE"
+          APKSIGNER=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name "apksigner" 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK_FILE"
+          else
+            keytool -printcert -jarfile "$APK_FILE"
+          fi
+
+      - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: restore-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: restore-release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      - name: Clean up temporary keystore files
+        if: always()
+        run: rm -f "${GITHUB_WORKSPACE}/my-upload-key.jks" /tmp/keytool_cert.txt

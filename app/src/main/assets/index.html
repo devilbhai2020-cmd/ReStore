@@ -2859,7 +2859,9 @@
       }
       const nLat = Number(rawLat);
       const nLng = Number(rawLng);
-      return Number.isFinite(nLat) && Number.isFinite(nLng) && (nLat !== 0 || nLng !== 0);
+      return Number.isFinite(nLat) && Number.isFinite(nLng) &&
+        Math.abs(nLat) <= 90 && Math.abs(nLng) <= 180 &&
+        (nLat !== 0 || nLng !== 0);
     }
 
     function haversineKm(lat1, lon1, lat2, lon2) {
@@ -2882,8 +2884,17 @@
       return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
     }
 
+    function formatDistanceLabel(km, withAway = false) {
+      if (km === null || km === undefined || !Number.isFinite(Number(km))) return "";
+      const val = Number(km);
+      const base = val < 1 ? "< 1 km" : `${val} km`;
+      return withAway ? `${base} away` : base;
+    }
+
     function getActiveCoords() {
-      if (state.userCoords) return state.userCoords;
+      if (state.userCoords && Number.isFinite(Number(state.userCoords.lat)) && Number.isFinite(Number(state.userCoords.lng))) {
+        return state.userCoords;
+      }
       const city = INITIAL_CITIES.find(c => c.name === state.selectedCity);
       if (city && city.lat != null) return { lat: city.lat, lng: city.lng };
       return null;
@@ -3727,6 +3738,7 @@
       const dist = coords && hasValidCoords(p)
         ? haversineKm(coords.lat, coords.lng, Number(p.latitude), Number(p.longitude))
         : null;
+      const distText = formatDistanceLabel(dist, false);
       const hasPriceDrop = p.previousPrice && Number(p.previousPrice) > Number(p.price);
 
       return `
@@ -3752,7 +3764,7 @@
             <div class="card-meta">
               <div class="card-loc">
                 <i class="fa-solid fa-location-dot" style="color:var(--primary)"></i>
-                <span>${escapeHtml(p.location || "India")}${dist !== null ? ` · ${dist}km` : ""}</span>
+                <span>${escapeHtml(p.location || "India")}${distText ? ` · ${escapeHtml(distText)}` : ""}</span>
               </div>
               <span class="cond-tag">${escapeHtml(p.condition || "Used")}</span>
             </div>
@@ -3889,25 +3901,38 @@
       });
     });
 
+    let pendingNativeLocationHandler = null;
+    let pendingNativeLocationTimer = null;
+
+    window.onAndroidNativeLocationResult = function (lat, lng, errorCode, errorMsg) {
+      if (pendingNativeLocationTimer) {
+        clearTimeout(pendingNativeLocationTimer);
+        pendingNativeLocationTimer = null;
+      }
+      const handler = pendingNativeLocationHandler;
+      pendingNativeLocationHandler = null;
+      if (typeof handler === "function") {
+        handler({ lat, lng, errorCode, errorMsg });
+      }
+    };
+
     function requestGpsLocation(cb, errCb, opts = {}) {
       const quiet = Boolean(opts && opts.quiet);
-      if (!navigator.geolocation) {
-        const msg = "Geolocation is not supported on this device. Please select your city manually.";
-        showToast(msg, "error");
-        if (errCb) errCb(msg, { code: 0 });
-        return;
-      }
       if (!quiet) {
         showToast("Detecting GPS location...", "info");
       }
 
-      const handleSuccess = async (pos) => {
-        const lat = Number(pos.coords.latitude);
-        const lng = Number(pos.coords.longitude);
+      const handleSuccessCoords = async (rawLat, rawLng) => {
+        const lat = Number(rawLat);
+        const lng = Number(rawLng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
+          handleFinalError({ code: 2 }, "Received invalid GPS coordinates. Please select your city manually.");
+          return;
+        }
         const detectedCity = await reverseGeocodeCity(lat, lng);
         state.userCoords = { lat, lng, city: detectedCity };
         if (detectedCity) {
-          showToast(`Location detected: ${detectedCity}`, "success");
+          if (!quiet) showToast(`Location detected: ${detectedCity}`, "success");
         } else if (!quiet) {
           showToast("GPS coordinates updated for nearby discovery!", "success");
         }
@@ -3916,35 +3941,106 @@
         if (cb) cb(state.userCoords);
       };
 
-      const handleFinalError = (err) => {
-        let msg = "Could not detect GPS location. Please choose your city manually.";
-        if (err && err.code === 1) {
-          msg = "Location permission denied. Enable it in Phone Settings → Apps → ReStore → Permissions → Location (or browser site settings), or pick a city manually.";
-        } else if (err && err.code === 3) {
-          msg = "Location request timed out. Turn on device GPS / High Accuracy mode or pick your city manually.";
-        } else if (err && err.code === 2) {
-          msg = "Location unavailable right now. Turn on GPS / Wi-Fi or choose your city manually.";
+      const handleFinalError = (err, overrideMsg = "") => {
+        let msg = overrideMsg || "Could not detect GPS location. Please choose your city manually.";
+        if (!overrideMsg) {
+          if (err && (err.code === 1 || err.code === "PERMISSION_DENIED")) {
+            msg = "Location permission denied. Enable it in Phone Settings → Apps → ReStore → Permissions → Location, or pick a city manually.";
+          } else if (err && (err.code === 3 || err.code === "TIMEOUT")) {
+            msg = "Location request timed out. Turn on device GPS / High Accuracy mode or pick your city manually.";
+          } else if (err && err.code === "LOCATION_DISABLED") {
+            msg = "Device Location (GPS) is turned off. Turn on Location in Quick Settings or pick your city manually.";
+          } else if (err && (err.code === 2 || err.code === "UNAVAILABLE")) {
+            msg = "Location unavailable right now. Turn on GPS / Wi-Fi or choose your city manually.";
+          }
         }
-        showToast(msg, err && err.code === 1 ? "error" : "warning");
+        const isDenied = Boolean(err && (err.code === 1 || err.code === "PERMISSION_DENIED"));
+        showToast(msg, isDenied ? "error" : "warning");
         if (errCb) errCb(msg, err);
       };
 
-      navigator.geolocation.getCurrentPosition(
-        handleSuccess,
-        (err) => {
-          // If High Accuracy times out or fails indoors, retry once with Network/Coarse location
-          if (err && (err.code === 2 || err.code === 3)) {
-            navigator.geolocation.getCurrentPosition(
-              handleSuccess,
-              handleFinalError,
-              { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
-            );
-          } else {
-            handleFinalError(err);
+      const useBrowserGeolocation = () => {
+        if (!navigator.geolocation) {
+          handleFinalError({ code: 0 }, "Geolocation is not supported on this device. Please select your city manually.");
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => handleSuccessCoords(pos.coords.latitude, pos.coords.longitude),
+          (err) => {
+            if (err && (err.code === 2 || err.code === 3)) {
+              navigator.geolocation.getCurrentPosition(
+                (pos) => handleSuccessCoords(pos.coords.latitude, pos.coords.longitude),
+                (fallbackErr) => handleFinalError(fallbackErr),
+                { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+              );
+            } else {
+              handleFinalError(err);
+            }
+          },
+          { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 }
+        );
+      };
+
+      if (window.AndroidBridge && typeof window.AndroidBridge.requestCurrentLocation === "function") {
+        let hasPerm = true;
+        try {
+          if (typeof window.AndroidBridge.hasLocationPermission === "function") {
+            hasPerm = Boolean(window.AndroidBridge.hasLocationPermission());
           }
-        },
-        { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 }
-      );
+        } catch {}
+
+        if (!hasPerm) {
+          if (typeof window.AndroidBridge.requestLocationPermission === "function") {
+            state.sellGpsPendingCallback = () => requestGpsLocation(cb, errCb, opts);
+            try {
+              window.AndroidBridge.requestLocationPermission();
+              return;
+            } catch {}
+          }
+          handleFinalError({ code: "PERMISSION_DENIED" });
+          return;
+        }
+
+        try {
+          if (typeof window.AndroidBridge.isLocationServiceEnabled === "function" && !window.AndroidBridge.isLocationServiceEnabled()) {
+            handleFinalError({ code: "LOCATION_DISABLED" });
+            return;
+          }
+        } catch {}
+
+        if (pendingNativeLocationTimer) {
+          clearTimeout(pendingNativeLocationTimer);
+          pendingNativeLocationTimer = null;
+        }
+        pendingNativeLocationHandler = ({ lat, lng, errorCode, errorMsg }) => {
+          if (lat !== null && lat !== undefined && lng !== null && lng !== undefined) {
+            handleSuccessCoords(lat, lng);
+          } else {
+            handleFinalError({ code: errorCode || "UNAVAILABLE" }, errorMsg || "");
+          }
+        };
+        pendingNativeLocationTimer = setTimeout(() => {
+          pendingNativeLocationTimer = null;
+          const handler = pendingNativeLocationHandler;
+          pendingNativeLocationHandler = null;
+          if (handler) {
+            handleFinalError({ code: "TIMEOUT" });
+          }
+        }, 12000);
+
+        try {
+          window.AndroidBridge.requestCurrentLocation();
+          return;
+        } catch {
+          if (pendingNativeLocationTimer) {
+            clearTimeout(pendingNativeLocationTimer);
+            pendingNativeLocationTimer = null;
+          }
+          pendingNativeLocationHandler = null;
+        }
+      }
+
+      useBrowserGeolocation();
     }
 
     document.getElementById("enableGpsBtn").addEventListener("click", () => {
@@ -4372,6 +4468,7 @@
         const detailDist = activeCoords && hasValidCoords(p)
           ? haversineKm(activeCoords.lat, activeCoords.lng, Number(p.latitude), Number(p.longitude))
           : null;
+        const detailDistText = formatDistanceLabel(detailDist, true);
         const maskedDisplay = p.maskedPhone || "+91 98XXXXXX10";
 
         let contactBoxHtml = "";
@@ -4441,7 +4538,7 @@
 
           <div class="spec-grid">
             <div class="spec-box"><div class="spec-k">Condition</div><div class="spec-v">${escapeHtml(p.condition || "Used")}</div></div>
-            <div class="spec-box"><div class="spec-k">City &amp; Distance</div><div class="spec-v">${escapeHtml(p.location || "India")}${detailDist !== null ? ` · ${detailDist} km away` : ""}</div></div>
+            <div class="spec-box"><div class="spec-k">Location</div><div class="spec-v">${escapeHtml(p.location || "India")}${detailDistText ? ` · ${escapeHtml(detailDistText)}` : ""}</div></div>
             <div class="spec-box"><div class="spec-k">Brand</div><div class="spec-v">${escapeHtml(p.brand || "—")}</div></div>
             <div class="spec-box"><div class="spec-k">Model</div><div class="spec-v">${escapeHtml(p.model || "—")}</div></div>
             <div class="spec-box"><div class="spec-k">Posted</div><div class="spec-v">${escapeHtml(timeAgo(p.createdAt))} · ${new Date(p.createdAt || Date.now()).toLocaleDateString()}</div></div>
@@ -4535,11 +4632,11 @@
         }
 
         detailPageFooterInnerEl.innerHTML = isMine ? `
-          <button class="btn btn-outline" id="detailEditMineBtn" type="button" style="flex:1"><i class="fa-solid fa-pen"></i> Edit Ad</button>
-          <button class="btn btn-primary" id="detailToggleSoldBtn" type="button" style="flex:1">${p.status === "sold" ? "Mark Available" : "Mark Sold"}</button>
+          <button class="btn btn-outline" id="detailEditMineBtn" type="button" style="flex:1;min-height:48px;"><i class="fa-solid fa-pen"></i> Edit Ad</button>
+          <button class="btn btn-primary" id="detailToggleSoldBtn" type="button" style="flex:1;min-height:48px;">${p.status === "sold" ? "Mark Available" : "Mark Sold"}</button>
         ` : `
-          <button class="btn btn-outline" id="makeOfferBtn" type="button"><i class="fa-solid fa-handshake"></i> Make Offer</button>
-          <button class="btn btn-primary" id="chatToBuyBtn" type="button" style="flex:1"><i class="fa-solid fa-comment-dots"></i> Chat with Seller</button>
+          <button class="btn btn-outline" id="makeOfferBtn" type="button" style="min-height:48px;"><i class="fa-solid fa-handshake"></i> Make Offer</button>
+          <button class="btn btn-primary" id="chatToBuyBtn" type="button" style="flex:1;min-height:48px;"><i class="fa-solid fa-comment-dots"></i> Chat with Seller</button>
         `;
         detailPageFooterEl.classList.remove("hidden");
 
@@ -4651,7 +4748,11 @@
     }
 
     function openOfferDialog(p) {
-      if (!requireAuth()) return;
+      if (!requireAuth("Please login to make an offer.")) return;
+      if (state.isBlocked) {
+        showToast("Blocked accounts cannot make offers.", "error");
+        return;
+      }
       if (!p || !p.id || !p.sellerId) {
         showToast("Seller details are missing for this product.", "error");
         return;
@@ -4661,7 +4762,7 @@
         return;
       }
 
-      const listed = Number(p.price || 0);
+      const listed = Number(String(p.price ?? 0).replace(/[^0-9.]/g, "")) || 0;
       const suggested = listed > 0 ? Math.max(1, Math.round(listed * 0.9)) : 100;
       const chipPcts = [5, 10, 15, 20];
       const chipsHtml = listed > 0 ? `
@@ -4679,17 +4780,20 @@
             Listed Price: <strong>${formatPrice(listed)}</strong> for <strong>${escapeHtml(p.title || "Item")}</strong>
           </p>
           ${chipsHtml}
-          <div class="form-group">
-            <label class="form-label" for="offerPriceInput">Your Offer Amount (₹)</label>
-            <input class="form-control" id="offerPriceInput" type="number" min="1" step="1" value="${suggested}" />
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="offerNoteInput">Message to Seller (Optional)</label>
-            <input class="form-control" id="offerNoteInput" type="text" maxlength="200" placeholder="Can pick up today!" />
-          </div>
+          <form id="makeOfferForm">
+            <div class="form-group">
+              <label class="form-label" for="offerPriceInput">Your Offer Amount (₹)</label>
+              <input class="form-control" id="offerPriceInput" type="number" inputmode="numeric" min="1" step="1" value="${suggested}" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="offerNoteInput">Message to Seller (Optional)</label>
+              <input class="form-control" id="offerNoteInput" type="text" maxlength="200" placeholder="Can pick up today!" />
+            </div>
+          </form>
         `,
-        footerHtml: `<button class="btn btn-primary btn-block" id="sendOfferBtn" type="button"><i class="fa-solid fa-handshake"></i> Send Offer in Chat</button>`,
+        footerHtml: `<button class="btn btn-primary btn-block" id="sendOfferBtn" type="button" style="min-height:48px;"><i class="fa-solid fa-handshake"></i> Send Offer in Chat</button>`,
         onOpen: () => {
+          const form = document.getElementById("makeOfferForm");
           const priceInp = document.getElementById("offerPriceInput");
           const noteInp = document.getElementById("offerNoteInput");
           const sendBtn = document.getElementById("sendOfferBtn");
@@ -4700,18 +4804,18 @@
             });
           });
 
-          sendBtn.addEventListener("click", async () => {
+          const submitOffer = async () => {
             const amt = Number(priceInp ? priceInp.value : 0);
             const note = (noteInp ? noteInp.value : "").trim();
             if (!amt || amt <= 0 || !Number.isFinite(amt)) {
-              showToast("Enter a valid offer amount.", "error");
+              showToast("Enter a valid positive offer amount.", "error");
               return;
             }
             sendBtn.disabled = true;
             sendBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Sending Offer...`;
             try {
               const msg = `Offer: ${formatPrice(amt)} for "${p.title || "Listing"}"${note ? ` — ${note}` : ""}`;
-              const sent = await startChatWithSeller(p, msg, { type: "offer", offerAmount: amt });
+              const sent = await startChatWithSeller(p, msg, { type: "offer", offerAmount: amt, offerNote: note });
               if (sent) {
                 showToast(`Offer of ${formatPrice(amt)} sent to seller!`, "success");
               } else {
@@ -4723,7 +4827,17 @@
               sendBtn.innerHTML = `<i class="fa-solid fa-handshake"></i> Send Offer in Chat`;
               showToast("Could not send offer: " + (err && err.message ? err.message : "Unknown error"), "error");
             }
-          });
+          };
+
+          if (form) {
+            form.addEventListener("submit", (e) => {
+              e.preventDefault();
+              submitOffer();
+            });
+          }
+          if (sendBtn) {
+            sendBtn.addEventListener("click", submitOffer);
+          }
         }
       });
     }
@@ -5068,13 +5182,19 @@
     };
 
     function triggerSellScreenLocationCheck() {
-      if (!state.user || state.sellCoords) return;
+      if (state.sellCoords) return;
       if (window.AndroidBridge && typeof window.AndroidBridge.requestLocationPermission === "function") {
-        state.sellGpsPendingCallback = () => detectSellGpsCoordinates({ quiet: true });
+        let alreadyHas = false;
         try {
-          window.AndroidBridge.requestLocationPermission();
-          return;
+          alreadyHas = typeof window.AndroidBridge.hasLocationPermission === "function" && Boolean(window.AndroidBridge.hasLocationPermission());
         } catch {}
+        if (!alreadyHas) {
+          state.sellGpsPendingCallback = () => detectSellGpsCoordinates({ quiet: true });
+          try {
+            window.AndroidBridge.requestLocationPermission();
+            return;
+          } catch {}
+        }
       }
       detectSellGpsCoordinates({ quiet: true });
     }
@@ -5085,7 +5205,7 @@
       if (window.AndroidBridge && typeof window.AndroidBridge.requestLocationPermission === "function") {
         let alreadyHas = false;
         try {
-          alreadyHas = typeof window.AndroidBridge.hasLocationPermission === "function" && window.AndroidBridge.hasLocationPermission();
+          alreadyHas = typeof window.AndroidBridge.hasLocationPermission === "function" && Boolean(window.AndroidBridge.hasLocationPermission());
         } catch {}
         if (!alreadyHas) {
           state.sellGpsPendingCallback = () => detectSellGpsCoordinates({ quiet: false });
@@ -5104,9 +5224,6 @@
       document.getElementById("sellProductForm").classList.toggle("hidden", !loggedIn);
       if (loggedIn && state.userProfile?.phone && !document.getElementById("sellPhone").value) {
         document.getElementById("sellPhone").value = state.userProfile.phone;
-      }
-      if (loggedIn && state.activeNav === "sell" && !state.sellCoords) {
-        triggerSellScreenLocationCheck();
       }
     }
 
@@ -5279,8 +5396,20 @@
 
       // Always ensure finite latitude, longitude & non-empty city on every new/updated listing
       let finalCity = String(location || state.sellCoords?.city || state.userCoords?.city || state.userProfile?.city || "Mumbai").trim() || "Mumbai";
-      let lat = state.sellCoords && Number.isFinite(Number(state.sellCoords.lat)) ? Number(state.sellCoords.lat) : null;
-      let lng = state.sellCoords && Number.isFinite(Number(state.sellCoords.lng)) ? Number(state.sellCoords.lng) : null;
+      let lat = state.sellCoords && Number.isFinite(Number(state.sellCoords.lat)) && (Number(state.sellCoords.lat) !== 0 || Number(state.sellCoords.lng) !== 0)
+        ? Number(state.sellCoords.lat)
+        : null;
+      let lng = state.sellCoords && Number.isFinite(Number(state.sellCoords.lng)) && (Number(state.sellCoords.lat) !== 0 || Number(state.sellCoords.lng) !== 0)
+        ? Number(state.sellCoords.lng)
+        : null;
+
+      if ((lat === null || lng === null) && state.userCoords && Number.isFinite(Number(state.userCoords.lat)) && Number.isFinite(Number(state.userCoords.lng))) {
+        const userCity = String(state.userCoords.city || "").trim().toLowerCase();
+        if (!userCity || userCity === finalCity.toLowerCase()) {
+          lat = Number(state.userCoords.lat);
+          lng = Number(state.userCoords.lng);
+        }
+      }
 
       if (lat === null || lng === null) {
         const resolved = await forwardGeocodeCity(finalCity);
@@ -5400,7 +5529,7 @@
        13. REAL-TIME BUYER-SELLER CHAT
        ========================================================= */
     async function startChatWithSeller(product, initialMessage = "", msgMeta = {}) {
-      if (!requireAuth()) return false;
+      if (!requireAuth("Please login to chat with the seller.")) return false;
       if (!product || !product.id || !product.sellerId) {
         showToast("Seller information is unavailable for this listing.", "error");
         return false;
@@ -5416,24 +5545,52 @@
 
       const ids = [state.user.uid, product.sellerId].sort();
       const chatId = `${product.id}_${ids[0]}_${ids[1]}`;
+      const participantsObj = { [state.user.uid]: true, [product.sellerId]: true };
 
       try {
         const chatRef = ref(state.db, `chats/${chatId}`);
-        let chatExists = Boolean(state.chatsMap && state.chatsMap[chatId]);
+        let existingChat = state.chatsMap && state.chatsMap[chatId] ? state.chatsMap[chatId] : null;
+        let chatExists = Boolean(existingChat);
+
         if (!chatExists) {
-          const snap = await get(chatRef);
-          chatExists = snap.exists();
+          // Check userChats/{uid}/{chatId} first (always readable by auth.uid, never fails on non-existent /chats)
+          const userChatSnap = await get(ref(state.db, `userChats/${state.user.uid}/${chatId}`)).catch(() => null);
+          if (userChatSnap && userChatSnap.exists()) {
+            const snap = await get(chatRef).catch(() => null);
+            if (snap && snap.exists()) {
+              chatExists = true;
+              existingChat = { id: chatId, ...snap.val() };
+              state.chatsMap[chatId] = existingChat;
+            }
+          } else {
+            // Safely probe /chats/{chatId}; if read returns PERMISSION_DENIED because node does not exist yet, treat as new chat
+            try {
+              const snap = await get(chatRef);
+              if (snap.exists()) {
+                chatExists = true;
+                existingChat = { id: chatId, ...snap.val() };
+                state.chatsMap[chatId] = existingChat;
+              }
+            } catch (readErr) {
+              const code = String(readErr && readErr.code ? readErr.code : "");
+              const msg = String(readErr && readErr.message ? readErr.message : "");
+              if (!code.includes("PERMISSION_DENIED") && !msg.toLowerCase().includes("permission_denied")) {
+                throw readErr;
+              }
+              chatExists = false;
+            }
+          }
         }
 
         if (!chatExists) {
           const newChatPayload = {
             productId: product.id,
             productTitle: product.title || "Listing",
-            productPrice: Number(product.price || 0),
+            productPrice: Number(String(product.price ?? 0).replace(/[^0-9.]/g, "")) || 0,
             productImage: (product.images && product.images[0]) || "",
             sellerId: product.sellerId,
             buyerId: state.user.uid,
-            participants: { [state.user.uid]: true, [product.sellerId]: true },
+            participants: participantsObj,
             participantNames: {
               [state.user.uid]: state.userProfile?.name || state.user.displayName || "Buyer",
               [product.sellerId]: product.sellerName || "Seller"
@@ -5444,6 +5601,25 @@
           };
           await set(chatRef, newChatPayload);
           state.chatsMap[chatId] = { id: chatId, ...newChatPayload };
+        } else if (
+          !existingChat ||
+          Array.isArray(existingChat.participants) ||
+          !existingChat.participants ||
+          existingChat.participants[state.user.uid] !== true ||
+          existingChat.participants[product.sellerId] !== true
+        ) {
+          // Repair legacy chat documents that saved participants as an array or lacked {uid: true}
+          await update(chatRef, {
+            participants: participantsObj,
+            participantNames: {
+              ...(existingChat?.participantNames || {}),
+              [state.user.uid]: state.userProfile?.name || state.user.displayName || "Buyer",
+              [product.sellerId]: product.sellerName || "Seller"
+            }
+          });
+          if (state.chatsMap[chatId]) {
+            state.chatsMap[chatId].participants = participantsObj;
+          }
         }
 
         // Always ensure participant chat index entries exist so Inbox updates cleanly
@@ -5455,6 +5631,22 @@
         if (initialMessage) {
           await sendMessageToChat(chatId, product.sellerId, initialMessage, product.title, msgMeta);
         }
+
+        if (msgMeta && msgMeta.type === "offer" && Number.isFinite(Number(msgMeta.offerAmount)) && Number(msgMeta.offerAmount) > 0) {
+          const offerRef = push(ref(state.db, `offers/${chatId}`));
+          await set(offerRef, {
+            productId: product.id,
+            productTitle: product.title || "Listing",
+            buyerId: state.user.uid,
+            buyerName: state.userProfile?.name || state.user.displayName || "Buyer",
+            sellerId: product.sellerId,
+            amount: Number(msgMeta.offerAmount),
+            note: String(msgMeta.offerNote || ""),
+            status: "pending",
+            createdAt: Date.now()
+          }).catch(() => {});
+        }
+
         await openChatThreadModal(chatId);
         return true;
       } catch (err) {
@@ -5729,13 +5921,14 @@
     /* =========================================================
        15. USER AUTHENTICATION (GOOGLE + PHONE OTP + EMAIL) & PROFILE
        ========================================================= */
-    function requireAuth() {
+    function requireAuth(promptMsg = "") {
       if (!state.firebaseReady) {
         initFirebase();
         showToast("Please wait while connecting...", "warning");
         return false;
       }
       if (!state.user) {
+        if (promptMsg) showToast(promptMsg, "info");
         closeProductDetail();
         openAuthPage();
         return false;
@@ -6675,6 +6868,26 @@
     applyLanguage();
     renderAllViews();
     initFirebase();
+
+    // Silently hydrate GPS coordinates on startup if permission & device Location are already granted
+    (async function hydrateStartupLocationIfPermitted() {
+      try {
+        if (window.AndroidBridge && typeof window.AndroidBridge.hasLocationPermission === "function") {
+          const permOk = Boolean(window.AndroidBridge.hasLocationPermission());
+          const svcOk = typeof window.AndroidBridge.isLocationServiceEnabled !== "function" || Boolean(window.AndroidBridge.isLocationServiceEnabled());
+          if (permOk && svcOk) {
+            requestGpsLocation(null, null, { quiet: true });
+          }
+          return;
+        }
+        if (navigator.permissions && typeof navigator.permissions.query === "function") {
+          const status = await navigator.permissions.query({ name: "geolocation" });
+          if (status && status.state === "granted") {
+            requestGpsLocation(null, null, { quiet: true });
+          }
+        }
+      } catch {}
+    })();
     })();
   </script>
 </body>

@@ -115,24 +115,40 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         "$chatId": {
-          ".write": "auth != null && ($uid === auth.uid || root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true || (root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false))"
+          ".write": "auth != null && ($uid === auth.uid || (root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true && (root.child('chats').child($chatId).child('participants').child($uid).val() === true || root.child('chats').child($chatId).child('buyerId').val() === $uid || root.child('chats').child($chatId).child('sellerId').val() === $uid)) || (root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false))"
         }
       }
     },
 
     "chats": {
       "$chatId": {
-        ".read": "auth != null && (data.child('participants').child(auth.uid).val() === true || (!data.exists() && $chatId.contains(auth.uid)) || (root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false))",
-        ".write": "auth != null && ((!data.exists() && newData.child('participants').child(auth.uid).val() === true) || (data.exists() && data.child('participants').child(auth.uid).val() === true))",
-        ".validate": "!newData.exists() || (newData.hasChildren(['productId', 'participants']) && newData.child('participants').hasChildren())"
+        ".read": "auth != null && (data.child('participants').child(auth.uid).val() === true || (!data.exists() && $chatId.contains(auth.uid)) || (data.exists() && (data.child('buyerId').val() === auth.uid || data.child('sellerId').val() === auth.uid)) || (root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false))",
+        ".write": "auth != null && newData.exists() && ((!data.exists() && newData.child('participants').child(auth.uid).val() === true) || (data.exists() && (data.child('participants').child(auth.uid).val() === true || data.child('buyerId').val() === auth.uid || data.child('sellerId').val() === auth.uid) && newData.child('participants').child(auth.uid).val() === true))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['productId', 'participants']) && newData.child('participants').hasChildren())",
+        "participants": {
+          "$uid": {
+            ".validate": "newData.isBoolean()"
+          }
+        }
       }
     },
 
     "messages": {
       "$chatId": {
-        ".read": "auth != null && root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true",
+        ".read": "auth != null && (root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true || root.child('chats').child($chatId).child('buyerId').val() === auth.uid || root.child('chats').child($chatId).child('sellerId').val() === auth.uid)",
         "$msgId": {
-          ".write": "auth != null && !data.exists() && newData.child('senderId').val() === auth.uid && root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true"
+          ".write": "auth != null && !data.exists() && newData.exists() && newData.child('senderId').val() === auth.uid && (root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true || root.child('chats').child($chatId).child('buyerId').val() === auth.uid || root.child('chats').child($chatId).child('sellerId').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['senderId', 'text', 'createdAt']) && newData.child('senderId').isString() && newData.child('text').isString()"
+        }
+      }
+    },
+
+    "offers": {
+      "$chatId": {
+        ".read": "auth != null && (root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true || root.child('chats').child($chatId).child('buyerId').val() === auth.uid || root.child('chats').child($chatId).child('sellerId').val() === auth.uid)",
+        "$offerId": {
+          ".write": "auth != null && newData.exists() && ((!data.exists() && newData.child('buyerId').val() === auth.uid && (root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true || root.child('chats').child($chatId).child('buyerId').val() === auth.uid)) || (data.exists() && (data.child('buyerId').val() === auth.uid || data.child('sellerId').val() === auth.uid) && newData.child('buyerId').val() === data.child('buyerId').val() && newData.child('sellerId').val() === data.child('sellerId').val()))",
+          ".validate": "newData.hasChildren(['productId', 'buyerId', 'sellerId', 'amount', 'status', 'createdAt']) && newData.child('amount').isNumber() && newData.child('amount').val() > 0"
         }
       }
     },

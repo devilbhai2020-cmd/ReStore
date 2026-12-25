@@ -3,11 +3,17 @@ package com.example
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Base64
 import android.util.Log
 import java.security.MessageDigest
@@ -36,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -76,6 +83,10 @@ class MainActivity : ComponentActivity() {
   private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
   private var webViewInstance: WebView? = null
   private var pendingGoogleAuthResult: PendingGoogleAuthResult? = null
+  private var isLocationPermissionInFlight = false
+  private val mainHandler = Handler(Looper.getMainLooper())
+  private var activeLocationListener: LocationListener? = null
+  private var activeLocationTimeoutRunnable: Runnable? = null
 
   private fun hasLocationPermission(): Boolean {
     val hasFine = ContextCompat.checkSelfPermission(
@@ -89,12 +100,230 @@ class MainActivity : ComponentActivity() {
     return hasFine || hasCoarse
   }
 
+  private fun isLocationServiceEnabled(): Boolean {
+    return try {
+      val lm = getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return false
+      LocationManagerCompat.isLocationEnabled(lm)
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  private fun launchLocationPermissionPrompt() {
+    if (isLocationPermissionInFlight) return
+    isLocationPermissionInFlight = true
+    locationPermissionLauncher.launch(
+      arrayOf(
+        Manifest.permission.ACCESS_FINE_LOCATION,
+        Manifest.permission.ACCESS_COARSE_LOCATION
+      )
+    )
+  }
+
   private fun notifyWebLocationPermission(granted: Boolean) {
     webViewInstance?.post {
       webViewInstance?.evaluateJavascript(
         "window.onAndroidLocationPermissionResult && window.onAndroidLocationPermissionResult($granted);",
         null
       )
+    }
+  }
+
+  private fun notifyWebNativeLocation(
+    lat: Double?,
+    lng: Double?,
+    errorCode: String?,
+    errorMsg: String?
+  ) {
+    val latJs = if (lat != null && lat.isFinite()) lat.toString() else "null"
+    val lngJs = if (lng != null && lng.isFinite()) lng.toString() else "null"
+    val codeJs = if (errorCode != null) JSONObject.quote(errorCode) else "null"
+    val msgJs = if (errorMsg != null) JSONObject.quote(errorMsg) else "null"
+    runOnUiThread {
+      webViewInstance?.post {
+        webViewInstance?.evaluateJavascript(
+          "window.onAndroidNativeLocationResult && window.onAndroidNativeLocationResult($latJs, $lngJs, $codeJs, $msgJs);",
+          null
+        )
+      }
+    }
+  }
+
+  @SuppressLint("MissingPermission")
+  private fun stopActiveNativeLocationUpdates() {
+    activeLocationTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+    activeLocationTimeoutRunnable = null
+    val listener = activeLocationListener
+    activeLocationListener = null
+    if (listener != null) {
+      try {
+        val lm = getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        lm?.removeUpdates(listener)
+      } catch (_: Exception) {}
+    }
+  }
+
+  @SuppressLint("MissingPermission")
+  private fun getBestRecentLocation(lm: LocationManager, maxAgeMs: Long): Location? {
+    if (!hasLocationPermission()) return null
+    val now = System.currentTimeMillis()
+    val providers = buildList {
+      add(LocationManager.GPS_PROVIDER)
+      add(LocationManager.NETWORK_PROVIDER)
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        add(LocationManager.FUSED_PROVIDER)
+      }
+      add(LocationManager.PASSIVE_PROVIDER)
+    }
+    var best: Location? = null
+    for (provider in providers) {
+      val loc = try {
+        lm.getLastKnownLocation(provider)
+      } catch (_: Exception) {
+        null
+      } ?: continue
+      if (!loc.latitude.isFinite() || !loc.longitude.isFinite()) continue
+      if (loc.latitude == 0.0 && loc.longitude == 0.0) continue
+      val ageMs = now - loc.time
+      if (ageMs > maxAgeMs) continue
+      if (best == null) {
+        best = loc
+      } else {
+        val bestAge = now - best.time
+        val isNewer = ageMs + 15_000L < bestAge
+        val isMoreAccurate = loc.hasAccuracy() && (!best.hasAccuracy() || loc.accuracy < best.accuracy)
+        if (isNewer || (kotlin.math.abs(ageMs - bestAge) <= 15_000L && isMoreAccurate)) {
+          best = loc
+        }
+      }
+    }
+    return best
+  }
+
+  @SuppressLint("MissingPermission")
+  private fun startNativeLocationRequest() {
+    runOnUiThread {
+      stopActiveNativeLocationUpdates()
+      if (!hasLocationPermission()) {
+        notifyWebNativeLocation(
+          null,
+          null,
+          "PERMISSION_DENIED",
+          "Location permission denied. Enable Location in Settings → Apps → ReStore → Permissions, or choose your city manually."
+        )
+        return@runOnUiThread
+      }
+      if (!isLocationServiceEnabled()) {
+        notifyWebNativeLocation(
+          null,
+          null,
+          "LOCATION_DISABLED",
+          "Device Location (GPS) is turned off. Turn on Location in Quick Settings or choose your city manually."
+        )
+        return@runOnUiThread
+      }
+
+      val lm = getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+      if (lm == null) {
+        notifyWebNativeLocation(null, null, "UNAVAILABLE", "Location service is unavailable on this device.")
+        return@runOnUiThread
+      }
+
+      // If a fresh, reasonably accurate location (< 2 min, <= 250m) is already cached, use it immediately
+      val recent = getBestRecentLocation(lm, maxAgeMs = 120_000L)
+      if (recent != null && (!recent.hasAccuracy() || recent.accuracy <= 250f)) {
+        notifyWebNativeLocation(recent.latitude, recent.longitude, null, null)
+        return@runOnUiThread
+      }
+
+      val candidateProviders = buildList {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
+        add(LocationManager.GPS_PROVIDER)
+        add(LocationManager.NETWORK_PROVIDER)
+      }.filter { provider ->
+        try {
+          lm.isProviderEnabled(provider)
+        } catch (_: Exception) {
+          false
+        }
+      }
+
+      if (candidateProviders.isEmpty()) {
+        val fallback = getBestRecentLocation(lm, maxAgeMs = 15 * 60_000L)
+        if (fallback != null) {
+          notifyWebNativeLocation(fallback.latitude, fallback.longitude, null, null)
+        } else {
+          notifyWebNativeLocation(
+            null,
+            null,
+            "LOCATION_DISABLED",
+            "No GPS or Network location provider is enabled. Turn on Device Location or select your city manually."
+          )
+        }
+        return@runOnUiThread
+      }
+
+      var completed = false
+      val listener = object : LocationListener {
+        override fun onLocationChanged(location: Location) {
+          if (completed) return
+          if (!location.latitude.isFinite() || !location.longitude.isFinite()) return
+          if (location.latitude == 0.0 && location.longitude == 0.0) return
+          completed = true
+          stopActiveNativeLocationUpdates()
+          notifyWebNativeLocation(location.latitude, location.longitude, null, null)
+        }
+
+        @Deprecated("Deprecated in Android API 29")
+        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+        override fun onProviderEnabled(provider: String) {}
+        override fun onProviderDisabled(provider: String) {}
+      }
+
+      val timeoutRunnable = Runnable {
+        if (completed) return@Runnable
+        completed = true
+        stopActiveNativeLocationUpdates()
+        val fallback = getBestRecentLocation(lm, maxAgeMs = 15 * 60_000L)
+        if (fallback != null) {
+          notifyWebNativeLocation(fallback.latitude, fallback.longitude, null, null)
+        } else {
+          notifyWebNativeLocation(
+            null,
+            null,
+            "TIMEOUT",
+            "GPS location request timed out. Turn on High Accuracy Location or pick your city manually."
+          )
+        }
+      }
+
+      activeLocationListener = listener
+      activeLocationTimeoutRunnable = timeoutRunnable
+      mainHandler.postDelayed(timeoutRunnable, 9_000L)
+
+      var registeredAny = false
+      for (provider in candidateProviders) {
+        try {
+          lm.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
+          registeredAny = true
+        } catch (_: Exception) {}
+      }
+
+      if (!registeredAny) {
+        completed = true
+        stopActiveNativeLocationUpdates()
+        val fallback = getBestRecentLocation(lm, maxAgeMs = 15 * 60_000L)
+        if (fallback != null) {
+          notifyWebNativeLocation(fallback.latitude, fallback.longitude, null, null)
+        } else {
+          notifyWebNativeLocation(
+            null,
+            null,
+            "UNAVAILABLE",
+            "Could not start GPS updates. Please select your city manually."
+          )
+        }
+      }
     }
   }
 
@@ -404,19 +633,24 @@ class MainActivity : ComponentActivity() {
     }
 
     @JavascriptInterface
+    fun isLocationServiceEnabled(): Boolean {
+      return this@MainActivity.isLocationServiceEnabled()
+    }
+
+    @JavascriptInterface
     fun requestLocationPermission() {
       runOnUiThread {
         if (this@MainActivity.hasLocationPermission()) {
           notifyWebLocationPermission(true)
         } else {
-          locationPermissionLauncher.launch(
-            arrayOf(
-              Manifest.permission.ACCESS_FINE_LOCATION,
-              Manifest.permission.ACCESS_COARSE_LOCATION
-            )
-          )
+          launchLocationPermissionPrompt()
         }
       }
+    }
+
+    @JavascriptInterface
+    fun requestCurrentLocation() {
+      startNativeLocationRequest()
     }
 
     @JavascriptInterface
@@ -612,6 +846,7 @@ class MainActivity : ComponentActivity() {
   private val locationPermissionLauncher = registerForActivityResult(
     ActivityResultContracts.RequestMultiplePermissions()
   ) { permissions ->
+    isLocationPermissionInFlight = false
     val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
       permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
     pendingGeoCallback?.invoke(pendingGeoOrigin ?: "", granted, false)
@@ -691,12 +926,7 @@ class MainActivity : ComponentActivity() {
                       pendingGeoCallback?.invoke(pendingGeoOrigin ?: "", false, false)
                       pendingGeoOrigin = origin
                       pendingGeoCallback = callback
-                      locationPermissionLauncher.launch(
-                        arrayOf(
-                          Manifest.permission.ACCESS_FINE_LOCATION,
-                          Manifest.permission.ACCESS_COARSE_LOCATION
-                        )
-                      )
+                      launchLocationPermissionPrompt()
                     }
                   }
 
@@ -767,5 +997,10 @@ class MainActivity : ComponentActivity() {
         }
       }
     }
+  }
+
+  override fun onDestroy() {
+    stopActiveNativeLocationUpdates()
+    super.onDestroy()
   }
 }

@@ -56,7 +56,8 @@
     }
 
     html, body {
-      height: 100%;
+      min-height: 100%;
+      height: auto;
       background: var(--bg);
       color: var(--text);
       font-family: 'Roboto', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -168,11 +169,14 @@
     }
 
     .location-btn {
+      position: relative;
+      z-index: 2;
+      pointer-events: auto;
       display: flex;
       align-items: center;
       gap: 6px;
       padding: 6px 12px;
-      min-height: 36px;
+      min-height: 40px;
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: var(--radius-pill);
@@ -1083,41 +1087,50 @@
       bottom: 0;
       left: 0;
       inset: 0;
+      width: 100%;
+      height: 100%;
       background: rgba(15, 20, 26, 0.72);
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
+      filter: none !important;
       z-index: 99999;
       display: none;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
       align-items: center;
       justify-content: center;
       padding: 14px;
       overflow: hidden;
     }
     .modal-backdrop.open {
-      display: flex;
-      visibility: visible;
-      opacity: 1;
-      pointer-events: auto;
+      display: flex !important;
+      visibility: visible !important;
+      opacity: 1 !important;
+      pointer-events: auto !important;
     }
 
     .modal-sheet {
       position: relative;
-      z-index: 100000;
-      width: 100%;
+      z-index: 100001;
+      width: min(100%, 640px);
       max-width: 640px;
-      max-height: 88vh;
-      max-height: 88dvh;
-      background: var(--card);
-      color: var(--text);
+      min-height: 120px;
+      max-height: 86vh;
+      max-height: 86dvh;
+      background: var(--card, #FFFFFF);
+      color: var(--text, #20252B);
+      border: 1px solid var(--border, #E8ECEF);
       border-radius: 22px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
       box-shadow: var(--shadow-lg);
-      opacity: 1;
-      transform: none;
-      pointer-events: auto;
-      animation: none;
+      opacity: 1 !important;
+      visibility: visible !important;
+      transform: none !important;
+      pointer-events: auto !important;
+      animation: none !important;
     }
 
     /* Auth Check Splash Screen */
@@ -1641,6 +1654,7 @@
       display: flex;
       gap: 10px;
       justify-content: center;
+      pointer-events: auto;
       box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
     }
     .detail-page-footer-inner {
@@ -1648,6 +1662,12 @@
       max-width: 720px;
       display: flex;
       gap: 10px;
+      pointer-events: auto;
+    }
+    .detail-page-footer-inner .btn {
+      position: relative;
+      z-index: 2;
+      pointer-events: auto;
     }
 
     @media (min-width: 640px) {
@@ -1681,8 +1701,8 @@
     .modal-body {
       padding: 16px 18px;
       overflow-y: auto;
-      flex: 0 1 auto;
-      min-height: 0;
+      flex: 1 1 auto;
+      min-height: 48px;
       -webkit-overflow-scrolling: touch;
     }
     .modal-footer {
@@ -1819,7 +1839,7 @@
       top: 16px;
       left: 50%;
       transform: translateX(-50%);
-      z-index: 100010;
+      z-index: 100050;
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -1837,6 +1857,8 @@
       display: flex;
       align-items: center;
       gap: 10px;
+      word-break: break-word;
+      pointer-events: none;
       animation: fadeSlide 0.2s ease;
     }
     .toast.success { background: #15845D; }
@@ -1870,27 +1892,56 @@
       if (closeBtn && box) {
         closeBtn.addEventListener("click", function () { box.style.display = "none"; });
       }
+      function pushRedToast(fullText) {
+        try {
+          if (typeof window.showToast === "function") {
+            window.showToast(fullText, "error");
+            return;
+          }
+          var stack = document.getElementById("toastStack");
+          if (!stack) return;
+          var toast = document.createElement("div");
+          toast.className = "toast error";
+          toast.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i><span></span>';
+          var span = toast.querySelector("span");
+          if (span) span.textContent = fullText;
+          stack.appendChild(toast);
+          setTimeout(function () {
+            toast.style.opacity = "0";
+            setTimeout(function () {
+              if (toast.parentNode) toast.parentNode.removeChild(toast);
+            }, 220);
+          }, 5000);
+        } catch (e) {}
+      }
       function showRuntimeErr(kind, msg) {
         try {
+          var text = "[" + kind + "] " + String(msg || "Unknown error");
+          pushRedToast(text);
           if (!box || !list) return;
-          items.push("[" + kind + "] " + String(msg || "Unknown error"));
+          items.push(text);
           if (items.length > 8) items.shift();
           list.textContent = items.join("\n\n");
           box.style.display = "block";
         } catch (e) {}
       }
       window.onerror = function (message, source, lineno, colno, error) {
-        var file = source ? String(source).split("/").pop() : "";
-        var loc = file ? " (" + file + ":" + (lineno || 0) + ":" + (colno || 0) + ")" : "";
+        var file = source ? String(source).split("/").pop() : "index.html";
+        var loc = " (" + (file || "index.html") + ":" + (lineno || 0) + (colno ? ":" + colno : "") + ")";
         var detail = error && error.message ? error.message : message;
-        showRuntimeErr("window.onerror", String(detail || "Script error") + loc);
+        showRuntimeErr("Error", String(detail || "Script error") + loc);
         return false;
       };
-      window.addEventListener("unhandledrejection", function (event) {
+      window.onunhandledrejection = function (event) {
         var r = event && event.reason;
-        var msg = r && r.message ? r.message : (r && r.code ? "[" + r.code + "] " + String(r) : String(r || "Unhandled rejection"));
-        showRuntimeErr("unhandledrejection", msg);
-      });
+        var msg = r && r.message ? r.message : (r && r.code ? "[" + r.code + "] " + String(r) : String(r || "Unhandled promise rejection"));
+        var stackLine = "";
+        if (r && typeof r.stack === "string") {
+          var m = r.stack.match(/([^\s(/]+\.html?:\d+(?::\d+)?)/);
+          if (m && m[1]) stackLine = " (" + m[1] + ")";
+        }
+        showRuntimeErr("Async Error", msg + stackLine);
+      };
     })();
   </script>
 
@@ -2101,7 +2152,7 @@
           </div>
 
           <div class="form-group">
-            <button class="btn btn-outline btn-sm" id="sellAttachGpsBtn" type="button">
+            <button class="btn btn-outline btn-sm" id="sellAttachGpsBtn" type="button" style="position:relative;z-index:2;pointer-events:auto;min-height:44px;">
               <i class="fa-solid fa-location-crosshairs"></i> <span id="sellGpsStatus" data-i18n="attachGps">Attach GPS Coordinates (High Accuracy)</span>
             </button>
             <div id="sellGpsHint" style="font-size:12px;color:var(--text-secondary);margin-top:6px;line-height:1.45;"></div>
@@ -2712,15 +2763,32 @@
       }
     }
 
+    function inferNearestCity(lat, lng) {
+      const nLat = Number(lat);
+      const nLng = Number(lng);
+      if (!Number.isFinite(nLat) || !Number.isFinite(nLng)) return "";
+      let bestCity = "";
+      let bestKm = Infinity;
+      for (const c of INITIAL_CITIES) {
+        if (!c || c.lat == null || c.lng == null) continue;
+        const km = haversineKm(nLat, nLng, c.lat, c.lng);
+        if (km !== null && km < bestKm) {
+          bestKm = km;
+          bestCity = c.name;
+        }
+      }
+      return bestKm <= 160 ? bestCity : "";
+    }
+
     async function reverseGeocodeCity(lat, lng) {
       try {
         const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&accept-language=en`;
         const data = await fetchJsonWithTimeout(url, 5000);
         const addr = data && data.address ? data.address : {};
-        return String(addr.city || addr.town || addr.village || addr.municipality || addr.state_district || addr.county || addr.state || "").trim();
-      } catch {
-        return "";
-      }
+        const resolved = String(addr.city || addr.town || addr.village || addr.municipality || addr.state_district || addr.county || addr.state || "").trim();
+        if (resolved) return resolved;
+      } catch {}
+      return inferNearestCity(lat, lng);
     }
 
     async function forwardGeocodeCity(cityName) {
@@ -2902,16 +2970,19 @@
 
     function showToast(msg, type = "info") {
       const stack = document.getElementById("toastStack");
+      if (!stack) return;
       const toast = document.createElement("div");
       toast.className = `toast ${type}`;
       const icon = type === "success" ? "fa-circle-check" : type === "error" ? "fa-circle-exclamation" : type === "warning" ? "fa-triangle-exclamation" : "fa-circle-info";
       toast.innerHTML = `<i class="fa-solid ${icon}"></i><span>${escapeHtml(msg)}</span>`;
       stack.appendChild(toast);
+      const durationMs = type === "error" ? 4800 : 3200;
       setTimeout(() => {
         toast.style.opacity = "0";
         setTimeout(() => toast.remove(), 220);
-      }, 3200);
+      }, durationMs);
     }
+    window.showToast = showToast;
 
     function loadCachedProducts() {
       try {
@@ -2944,41 +3015,65 @@
        4. MODAL ENGINE
        ========================================================= */
     const modalBackdrop = document.getElementById("modalBackdrop");
+    const modalSheet = document.getElementById("modalSheet");
     const modalTitle = document.getElementById("modalTitle");
     const modalBody = document.getElementById("modalBody");
     const modalFooter = document.getElementById("modalFooter");
 
-    function openModal({ title, bodyHtml, footerHtml = "", onOpen = null }) {
-      modalTitle.textContent = title;
-      modalBody.innerHTML = bodyHtml;
-      modalBody.scrollTop = 0;
-      if (footerHtml) {
-        modalFooter.innerHTML = footerHtml;
-        modalFooter.classList.remove("hidden");
-      } else {
-        modalFooter.innerHTML = "";
-        modalFooter.classList.add("hidden");
+    function closeModal() {
+      if (modalBackdrop) {
+        modalBackdrop.classList.remove("open");
+        modalBackdrop.setAttribute("aria-hidden", "true");
+        modalBackdrop.style.display = "";
+        modalBackdrop.style.pointerEvents = "";
       }
-      modalBackdrop.classList.add("open");
-      modalBackdrop.setAttribute("aria-hidden", "false");
-      document.body.classList.add("modal-open");
-      if (typeof onOpen === "function") {
-        try {
-          onOpen();
-        } catch (err) {
-          console.error("Modal onOpen error:", err);
-          showToast("Unable to initialize dialog controls.", "error");
-        }
+      if (modalSheet) {
+        modalSheet.style.display = "";
+        modalSheet.style.opacity = "";
+        modalSheet.style.visibility = "";
+        modalSheet.style.transform = "";
+      }
+      document.body.classList.remove("modal-open");
+      if (state.activeChatListener) {
+        try { state.activeChatListener(); } catch {}
+        state.activeChatListener = null;
       }
     }
 
-    function closeModal() {
-      modalBackdrop.classList.remove("open");
-      modalBackdrop.setAttribute("aria-hidden", "true");
-      document.body.classList.remove("modal-open");
-      if (state.activeChatListener) {
-        state.activeChatListener();
-        state.activeChatListener = null;
+    function openModal({ title, bodyHtml, footerHtml = "", onOpen = null }) {
+      if (!modalBackdrop || !modalSheet || !modalTitle || !modalBody || !modalFooter) {
+        showToast("Dialog container is missing in DOM (#modalBackdrop/#modalSheet).", "error");
+        return false;
+      }
+      try {
+        modalTitle.textContent = title || "Dialog";
+        modalBody.innerHTML = bodyHtml || "";
+        modalBody.scrollTop = 0;
+        if (footerHtml) {
+          modalFooter.innerHTML = footerHtml;
+          modalFooter.classList.remove("hidden");
+        } else {
+          modalFooter.innerHTML = "";
+          modalFooter.classList.add("hidden");
+        }
+        modalBackdrop.style.display = "flex";
+        modalBackdrop.style.pointerEvents = "auto";
+        modalBackdrop.classList.add("open");
+        modalBackdrop.setAttribute("aria-hidden", "false");
+        modalSheet.style.display = "flex";
+        modalSheet.style.opacity = "1";
+        modalSheet.style.visibility = "visible";
+        modalSheet.style.transform = "none";
+        document.body.classList.add("modal-open");
+        if (typeof onOpen === "function") {
+          onOpen();
+        }
+        return true;
+      } catch (err) {
+        console.error("openModal error:", err);
+        closeModal();
+        showToast("Dialog error: " + (err && err.message ? err.message : String(err || "Unknown error")), "error");
+        return false;
       }
     }
 
@@ -3128,6 +3223,8 @@
       const splash = document.getElementById("appSplash");
       if (splash) {
         splash.classList.add("hidden-splash");
+        splash.setAttribute("aria-hidden", "true");
+        splash.style.pointerEvents = "none";
         setTimeout(() => {
           if (splash && splash.classList.contains("hidden-splash")) {
             splash.style.display = "none";
@@ -3868,37 +3965,56 @@
        9. LOCATION SELECTOR & GPS DISTANCE DISCOVERY
        ========================================================= */
     document.getElementById("locationBtn").addEventListener("click", () => {
-      openModal({
-        title: "Choose Location",
-        bodyHtml: `
-          <button class="btn btn-outline btn-block" id="modalUseGpsBtn" type="button" style="margin-bottom:14px;">
-            <i class="fa-solid fa-location-crosshairs" style="color:var(--primary)"></i> Detect My Current GPS Location
-          </button>
-          <div class="menu-list">
-            ${INITIAL_CITIES.map(c => `
-              <button class="menu-row city-choice-btn" data-city="${escapeHtml(c.name)}" type="button">
-                <span><i class="fa-solid fa-location-dot" style="color:var(--primary);margin-right:8px;"></i>${escapeHtml(c.name)}</span>
-                ${state.selectedCity === c.name ? '<i class="fa-solid fa-check" style="color:var(--primary)"></i>' : ''}
-              </button>
-            `).join("")}
-          </div>
-        `,
-        onOpen: () => {
-          document.getElementById("modalUseGpsBtn").addEventListener("click", () => {
-            requestGpsLocation(() => closeModal());
-          });
-          modalBody.querySelectorAll(".city-choice-btn").forEach(btn => {
-            btn.addEventListener("click", () => {
-              state.selectedCity = btn.dataset.city;
-              localStorage.setItem(STORAGE_KEYS.CITY, state.selectedCity);
-              document.getElementById("currentLocationLabel").textContent = state.selectedCity;
-              closeModal();
-              renderHomeFeeds();
-              if (state.activeNav === "search") renderSearchResults();
+      try {
+        openModal({
+          title: "Choose Location",
+          bodyHtml: `
+            <button class="btn btn-outline btn-block" id="modalUseGpsBtn" type="button" style="margin-bottom:14px;">
+              <i class="fa-solid fa-location-crosshairs" style="color:var(--primary)"></i> Detect My Current GPS Location
+            </button>
+            <div class="menu-list">
+              ${INITIAL_CITIES.map(c => `
+                <button class="menu-row city-choice-btn" data-city="${escapeHtml(c.name)}" type="button">
+                  <span><i class="fa-solid fa-location-dot" style="color:var(--primary);margin-right:8px;"></i>${escapeHtml(c.name)}</span>
+                  ${state.selectedCity === c.name ? '<i class="fa-solid fa-check" style="color:var(--primary)"></i>' : ''}
+                </button>
+              `).join("")}
+            </div>
+          `,
+          onOpen: () => {
+            document.getElementById("modalUseGpsBtn").addEventListener("click", () => {
+              try {
+                requestGpsLocation((coords) => {
+                  if (coords && coords.city) {
+                    const lbl = document.getElementById("currentLocationLabel");
+                    if (lbl) lbl.textContent = coords.city;
+                  }
+                  closeModal();
+                }, (errMsg) => {
+                  closeModal();
+                  if (errMsg) showToast(errMsg, "error");
+                });
+              } catch (gpsErr) {
+                closeModal();
+                showToast("GPS error: " + (gpsErr && gpsErr.message ? gpsErr.message : String(gpsErr)), "error");
+              }
             });
-          });
-        }
-      });
+            modalBody.querySelectorAll(".city-choice-btn").forEach(btn => {
+              btn.addEventListener("click", () => {
+                state.selectedCity = btn.dataset.city;
+                localStorage.setItem(STORAGE_KEYS.CITY, state.selectedCity);
+                document.getElementById("currentLocationLabel").textContent = state.selectedCity;
+                closeModal();
+                renderHomeFeeds();
+                if (state.activeNav === "search") renderSearchResults();
+              });
+            });
+          }
+        });
+      } catch (err) {
+        closeModal();
+        showToast("Location dialog error: " + (err && err.message ? err.message : String(err)), "error");
+      }
     });
 
     let pendingNativeLocationHandler = null;
@@ -4044,11 +4160,15 @@
     }
 
     document.getElementById("enableGpsBtn").addEventListener("click", () => {
-      requestGpsLocation((coords) => {
-        if (coords && coords.city) {
-          document.getElementById("currentLocationLabel").textContent = coords.city;
-        }
-      });
+      try {
+        requestGpsLocation((coords) => {
+          if (coords && coords.city) {
+            document.getElementById("currentLocationLabel").textContent = coords.city;
+          }
+        });
+      } catch (err) {
+        showToast("GPS error: " + (err && err.message ? err.message : String(err)), "error");
+      }
     });
 
     /* =========================================================
@@ -4682,8 +4802,34 @@
             closeProductDetail();
           });
         } else {
-          document.getElementById("chatToBuyBtn").addEventListener("click", () => startChatWithSeller(p));
-          document.getElementById("makeOfferBtn").addEventListener("click", () => openOfferDialog(p));
+          const chatBtn = document.getElementById("chatToBuyBtn");
+          const offerBtn = document.getElementById("makeOfferBtn");
+          if (chatBtn) {
+            chatBtn.addEventListener("click", async () => {
+              const origHtml = chatBtn.innerHTML;
+              chatBtn.disabled = true;
+              chatBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Opening Chat...`;
+              try {
+                await startChatWithSeller(p);
+              } catch (err) {
+                closeModal();
+                showToast("Unable to open chat: " + (err && err.message ? err.message : String(err || "Unknown error")), "error");
+              } finally {
+                chatBtn.disabled = false;
+                chatBtn.innerHTML = origHtml;
+              }
+            });
+          }
+          if (offerBtn) {
+            offerBtn.addEventListener("click", () => {
+              try {
+                openOfferDialog(p);
+              } catch (err) {
+                closeModal();
+                showToast("Unable to open offer dialog: " + (err && err.message ? err.message : String(err || "Unknown error")), "error");
+              }
+            });
+          }
         }
 
         // Hydrate views, seller profile, and reviews asynchronously without blocking display
@@ -4748,98 +4894,103 @@
     }
 
     function openOfferDialog(p) {
-      if (!requireAuth("Please login to make an offer.")) return;
-      if (state.isBlocked) {
-        showToast("Blocked accounts cannot make offers.", "error");
-        return;
-      }
-      if (!p || !p.id || !p.sellerId) {
-        showToast("Seller details are missing for this product.", "error");
-        return;
-      }
-      if (state.user.uid === p.sellerId) {
-        showToast("You cannot make an offer on your own listing.", "warning");
-        return;
-      }
+      try {
+        if (!requireAuth("Please login to make an offer.")) return;
+        if (state.isBlocked) {
+          showToast("Blocked accounts cannot make offers.", "error");
+          return;
+        }
+        if (!p || !p.id || !p.sellerId) {
+          showToast("Seller details are missing for this product.", "error");
+          return;
+        }
+        if (state.user.uid === p.sellerId) {
+          showToast("You cannot make an offer on your own listing.", "warning");
+          return;
+        }
 
-      const listed = Number(String(p.price ?? 0).replace(/[^0-9.]/g, "")) || 0;
-      const suggested = listed > 0 ? Math.max(1, Math.round(listed * 0.9)) : 100;
-      const chipPcts = [5, 10, 15, 20];
-      const chipsHtml = listed > 0 ? `
-        <div class="offer-chip-row">
-          ${chipPcts.map(pct => {
-            const val = Math.max(1, Math.round(listed * (1 - pct / 100)));
-            return `<button class="pill-chip offer-preset-chip" data-offer-amt="${val}" type="button">-${pct}% (${formatPrice(val)})</button>`;
-          }).join("")}
-        </div>` : "";
+        const listed = Number(String(p.price ?? 0).replace(/[^0-9.]/g, "")) || 0;
+        const suggested = listed > 0 ? Math.max(1, Math.round(listed * 0.9)) : 100;
+        const chipPcts = [5, 10, 15, 20];
+        const chipsHtml = listed > 0 ? `
+          <div class="offer-chip-row">
+            ${chipPcts.map(pct => {
+              const val = Math.max(1, Math.round(listed * (1 - pct / 100)));
+              return `<button class="pill-chip offer-preset-chip" data-offer-amt="${val}" type="button">-${pct}% (${formatPrice(val)})</button>`;
+            }).join("")}
+          </div>` : "";
 
-      openModal({
-        title: "Make an Offer",
-        bodyHtml: `
-          <p style="font-size:13px;color:var(--text-secondary);margin-bottom:10px;">
-            Listed Price: <strong>${formatPrice(listed)}</strong> for <strong>${escapeHtml(p.title || "Item")}</strong>
-          </p>
-          ${chipsHtml}
-          <form id="makeOfferForm">
-            <div class="form-group">
-              <label class="form-label" for="offerPriceInput">Your Offer Amount (₹)</label>
-              <input class="form-control" id="offerPriceInput" type="number" inputmode="numeric" min="1" step="1" value="${suggested}" required />
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="offerNoteInput">Message to Seller (Optional)</label>
-              <input class="form-control" id="offerNoteInput" type="text" maxlength="200" placeholder="Can pick up today!" />
-            </div>
-          </form>
-        `,
-        footerHtml: `<button class="btn btn-primary btn-block" id="sendOfferBtn" type="button" style="min-height:48px;"><i class="fa-solid fa-handshake"></i> Send Offer in Chat</button>`,
-        onOpen: () => {
-          const form = document.getElementById("makeOfferForm");
-          const priceInp = document.getElementById("offerPriceInput");
-          const noteInp = document.getElementById("offerNoteInput");
-          const sendBtn = document.getElementById("sendOfferBtn");
+        openModal({
+          title: "Make an Offer",
+          bodyHtml: `
+            <p style="font-size:13px;color:var(--text-secondary);margin-bottom:10px;">
+              Listed Price: <strong>${formatPrice(listed)}</strong> for <strong>${escapeHtml(p.title || "Item")}</strong>
+            </p>
+            ${chipsHtml}
+            <form id="makeOfferForm">
+              <div class="form-group">
+                <label class="form-label" for="offerPriceInput">Your Offer Amount (₹)</label>
+                <input class="form-control" id="offerPriceInput" type="number" inputmode="numeric" min="1" step="1" value="${suggested}" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="offerNoteInput">Message to Seller (Optional)</label>
+                <input class="form-control" id="offerNoteInput" type="text" maxlength="200" placeholder="Can pick up today!" />
+              </div>
+            </form>
+          `,
+          footerHtml: `<button class="btn btn-primary btn-block" id="sendOfferBtn" type="button" style="min-height:48px;"><i class="fa-solid fa-handshake"></i> Send Offer in Chat</button>`,
+          onOpen: () => {
+            const form = document.getElementById("makeOfferForm");
+            const priceInp = document.getElementById("offerPriceInput");
+            const noteInp = document.getElementById("offerNoteInput");
+            const sendBtn = document.getElementById("sendOfferBtn");
 
-          modalBody.querySelectorAll(".offer-preset-chip").forEach(chip => {
-            chip.addEventListener("click", () => {
-              if (priceInp) priceInp.value = chip.dataset.offerAmt;
+            modalBody.querySelectorAll(".offer-preset-chip").forEach(chip => {
+              chip.addEventListener("click", () => {
+                if (priceInp) priceInp.value = chip.dataset.offerAmt;
+              });
             });
-          });
 
-          const submitOffer = async () => {
-            const amt = Number(priceInp ? priceInp.value : 0);
-            const note = (noteInp ? noteInp.value : "").trim();
-            if (!amt || amt <= 0 || !Number.isFinite(amt)) {
-              showToast("Enter a valid positive offer amount.", "error");
-              return;
-            }
-            sendBtn.disabled = true;
-            sendBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Sending Offer...`;
-            try {
-              const msg = `Offer: ${formatPrice(amt)} for "${p.title || "Listing"}"${note ? ` — ${note}` : ""}`;
-              const sent = await startChatWithSeller(p, msg, { type: "offer", offerAmount: amt, offerNote: note });
-              if (sent) {
-                showToast(`Offer of ${formatPrice(amt)} sent to seller!`, "success");
-              } else {
+            const submitOffer = async () => {
+              const amt = Number(priceInp ? priceInp.value : 0);
+              const note = (noteInp ? noteInp.value : "").trim();
+              if (!amt || amt <= 0 || !Number.isFinite(amt)) {
+                showToast("Enter a valid positive offer amount.", "error");
+                return;
+              }
+              sendBtn.disabled = true;
+              sendBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Sending Offer...`;
+              try {
+                const msg = `Offer: ${formatPrice(amt)} for "${p.title || "Listing"}"${note ? ` — ${note}` : ""}`;
+                const sent = await startChatWithSeller(p, msg, { type: "offer", offerAmount: amt, offerNote: note });
+                if (sent) {
+                  showToast(`Offer of ${formatPrice(amt)} sent to seller!`, "success");
+                } else {
+                  sendBtn.disabled = false;
+                  sendBtn.innerHTML = `<i class="fa-solid fa-handshake"></i> Send Offer in Chat`;
+                }
+              } catch (err) {
                 sendBtn.disabled = false;
                 sendBtn.innerHTML = `<i class="fa-solid fa-handshake"></i> Send Offer in Chat`;
+                showToast("Could not send offer: " + (err && err.message ? err.message : "Unknown error"), "error");
               }
-            } catch (err) {
-              sendBtn.disabled = false;
-              sendBtn.innerHTML = `<i class="fa-solid fa-handshake"></i> Send Offer in Chat`;
-              showToast("Could not send offer: " + (err && err.message ? err.message : "Unknown error"), "error");
-            }
-          };
+            };
 
-          if (form) {
-            form.addEventListener("submit", (e) => {
-              e.preventDefault();
-              submitOffer();
-            });
+            if (form) {
+              form.addEventListener("submit", (e) => {
+                e.preventDefault();
+                submitOffer();
+              });
+            }
+            if (sendBtn) {
+              sendBtn.addEventListener("click", submitOffer);
+            }
           }
-          if (sendBtn) {
-            sendBtn.addEventListener("click", submitOffer);
-          }
-        }
-      });
+        });
+      } catch (err) {
+        closeModal();
+        showToast("Unable to open offer dialog: " + (err && err.message ? err.message : String(err || "Unknown error")), "error");
+      }
     }
 
     function openReviewModal(sellerId, sellerName, productId) {
@@ -5164,7 +5315,13 @@
       );
     }
 
+    let sellGpsPermTimerId = null;
+
     window.onAndroidLocationPermissionResult = function (granted) {
+      if (sellGpsPermTimerId) {
+        clearTimeout(sellGpsPermTimerId);
+        sellGpsPermTimerId = null;
+      }
       const cb = state.sellGpsPendingCallback;
       state.sellGpsPendingCallback = null;
       if (granted) {
@@ -5200,22 +5357,41 @@
     }
 
     document.getElementById("sellAttachGpsBtn").addEventListener("click", () => {
-      const hintEl = document.getElementById("sellGpsHint");
-      if (hintEl) hintEl.textContent = "Requesting GPS permission...";
-      if (window.AndroidBridge && typeof window.AndroidBridge.requestLocationPermission === "function") {
-        let alreadyHas = false;
-        try {
-          alreadyHas = typeof window.AndroidBridge.hasLocationPermission === "function" && Boolean(window.AndroidBridge.hasLocationPermission());
-        } catch {}
-        if (!alreadyHas) {
-          state.sellGpsPendingCallback = () => detectSellGpsCoordinates({ quiet: false });
+      try {
+        const hintEl = document.getElementById("sellGpsHint");
+        if (hintEl) hintEl.textContent = "Requesting GPS permission...";
+        if (window.AndroidBridge && typeof window.AndroidBridge.requestLocationPermission === "function") {
+          let alreadyHas = false;
           try {
-            window.AndroidBridge.requestLocationPermission();
-            return;
+            alreadyHas = typeof window.AndroidBridge.hasLocationPermission === "function" && Boolean(window.AndroidBridge.hasLocationPermission());
           } catch {}
+          if (!alreadyHas) {
+            state.sellGpsPendingCallback = () => detectSellGpsCoordinates({ quiet: false });
+            if (sellGpsPermTimerId) clearTimeout(sellGpsPermTimerId);
+            sellGpsPermTimerId = setTimeout(() => {
+              sellGpsPermTimerId = null;
+              if (typeof state.sellGpsPendingCallback === "function") {
+                state.sellGpsPendingCallback = null;
+                detectSellGpsCoordinates({ quiet: false });
+              }
+            }, 8000);
+            try {
+              window.AndroidBridge.requestLocationPermission();
+              return;
+            } catch (bridgeErr) {
+              if (sellGpsPermTimerId) {
+                clearTimeout(sellGpsPermTimerId);
+                sellGpsPermTimerId = null;
+              }
+              state.sellGpsPendingCallback = null;
+              showToast("Native location prompt failed: " + (bridgeErr && bridgeErr.message ? bridgeErr.message : String(bridgeErr)), "error");
+            }
+          }
         }
+        detectSellGpsCoordinates({ quiet: false });
+      } catch (err) {
+        showToast("Attach GPS failed: " + (err && err.message ? err.message : String(err)), "error");
       }
-      detectSellGpsCoordinates({ quiet: false });
     });
 
     function updateSellAuthState() {
@@ -5644,12 +5820,15 @@
             note: String(msgMeta.offerNote || ""),
             status: "pending",
             createdAt: Date.now()
-          }).catch(() => {});
+          }).catch((offerErr) => {
+            showToast("Offer record warning: " + (offerErr && offerErr.message ? offerErr.message : "Permission denied"), "warning");
+          });
         }
 
         await openChatThreadModal(chatId);
         return true;
       } catch (err) {
+        closeModal();
         showToast("Unable to start chat: " + (err && err.message ? err.message : "Permission denied"), "error");
         return false;
       }
@@ -5686,6 +5865,16 @@
       }).catch(() => {});
     }
 
+    function getOtherParticipantUid(chat, currentUid) {
+      if (!chat) return "";
+      const keys = Array.isArray(chat.participants)
+        ? chat.participants
+        : Object.keys(chat.participants || {});
+      return keys.find(id => id && id !== currentUid) ||
+        (chat.sellerId === currentUid ? chat.buyerId : chat.sellerId) ||
+        "";
+    }
+
     async function openChatThreadModal(chatId) {
       if (!requireAuth()) return;
       let chat = state.chatsMap && state.chatsMap[chatId] ? state.chatsMap[chatId] : null;
@@ -5697,15 +5886,17 @@
         }
       } catch (err) {
         if (!chat) {
+          closeModal();
           showToast("Unable to load chat: " + (err && err.message ? err.message : "Permission denied"), "error");
           return;
         }
       }
       if (!chat) {
+        closeModal();
         showToast("Conversation not found.", "error");
         return;
       }
-      const otherUid = Object.keys(chat.participants || {}).find(id => id !== state.user.uid) || chat.sellerId;
+      const otherUid = getOtherParticipantUid(chat, state.user.uid);
       const otherName = (chat.participantNames && chat.participantNames[otherUid]) || "User";
 
       // Reset unread count
@@ -5862,7 +6053,7 @@
           return;
         }
         panel.innerHTML = state.chats.map(c => {
-          const otherUid = Object.keys(c.participants || {}).find(id => id !== state.user.uid) || c.sellerId;
+          const otherUid = getOtherParticipantUid(c, state.user.uid);
           const otherName = (c.participantNames && c.participantNames[otherUid]) || "User";
           const unread = Number(c.unread?.[state.user.uid]) || 0;
           return `

@@ -112,12 +112,20 @@ class MainActivity : ComponentActivity() {
   private fun launchLocationPermissionPrompt() {
     if (isLocationPermissionInFlight) return
     isLocationPermissionInFlight = true
-    locationPermissionLauncher.launch(
-      arrayOf(
-        Manifest.permission.ACCESS_FINE_LOCATION,
-        Manifest.permission.ACCESS_COARSE_LOCATION
+    try {
+      locationPermissionLauncher.launch(
+        arrayOf(
+          Manifest.permission.ACCESS_FINE_LOCATION,
+          Manifest.permission.ACCESS_COARSE_LOCATION
+        )
       )
-    )
+    } catch (_: Exception) {
+      isLocationPermissionInFlight = false
+      pendingGeoCallback?.invoke(pendingGeoOrigin ?: "", false, false)
+      pendingGeoOrigin = null
+      pendingGeoCallback = null
+      notifyWebLocationPermission(false)
+    }
   }
 
   private fun notifyWebLocationPermission(granted: Boolean) {

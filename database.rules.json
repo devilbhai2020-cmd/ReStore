@@ -114,6 +114,7 @@
     "userChats": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false",
         "$chatId": {
           ".write": "auth != null && ($uid === auth.uid || (root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true && (root.child('chats').child($chatId).child('participants').child($uid).val() === true || root.child('chats').child($chatId).child('buyerId').val() === $uid || root.child('chats').child($chatId).child('sellerId').val() === $uid)) || (root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false))"
         }

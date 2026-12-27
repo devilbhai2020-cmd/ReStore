@@ -895,10 +895,24 @@ class MainActivity : ComponentActivity() {
     setContent {
       MyApplicationTheme {
         var webViewRef by remember { mutableStateOf<WebView?>(null) }
-        var canGoBack by remember { mutableStateOf(false) }
-
-        BackHandler(enabled = canGoBack) {
-          webViewRef?.goBack()
+        BackHandler(enabled = true) {
+          val wv = webViewRef
+          if (wv == null) {
+            finish()
+            return@BackHandler
+          }
+          wv.evaluateJavascript(
+            "(typeof window.handleAndroidBackPress === 'function' ? window.handleAndroidBackPress() : 'unhandled')"
+          ) { result ->
+            val handled = result?.contains("handled") == true
+            if (!handled) {
+              if (wv.canGoBack()) {
+                wv.goBack()
+              } else {
+                finish()
+              }
+            }
+          }
         }
 
         Scaffold(
@@ -984,7 +998,6 @@ class MainActivity : ComponentActivity() {
                   }
 
                   override fun onPageFinished(view: WebView?, url: String?) {
-                    canGoBack = view?.canGoBack() == true
                     val queued = pendingGoogleAuthResult
                     if (queued != null) {
                       pendingGoogleAuthResult = null

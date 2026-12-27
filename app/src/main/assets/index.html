@@ -1671,6 +1671,88 @@
       pointer-events: auto;
     }
 
+    /* Reusable Full-Screen Action Page (Location, Make Offer, Chat with Seller) */
+    .action-full-page {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      inset: 0;
+      z-index: 95000;
+      background: var(--bg, #F3F5F7);
+      color: var(--text, #20252B);
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .action-full-page.open {
+      display: flex;
+    }
+    .action-page-header {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      flex-shrink: 0;
+      background: var(--card, #FFFFFF);
+      border-bottom: 1px solid var(--border, #E8ECEF);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: var(--shadow-sm);
+    }
+    .action-page-title {
+      flex: 1;
+      min-width: 0;
+      font-size: 16.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .action-page-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    }
+    .action-full-page.has-footer .action-page-body {
+      padding-bottom: 14px;
+    }
+    .action-full-page.is-chat .action-page-body {
+      display: flex;
+      flex-direction: column;
+      padding: 12px 14px 8px;
+    }
+    .action-full-page.is-chat .chat-messages {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .action-page-footer {
+      flex-shrink: 0;
+      width: 100%;
+      background: var(--card, #FFFFFF);
+      border-top: 1px solid var(--border, #E8ECEF);
+      padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+      box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.06);
+    }
+    .action-page-footer-inner {
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
     .modal-header {
       padding: 14px 18px;
       border-bottom: 1px solid var(--border);
@@ -2403,6 +2485,20 @@
     </div>
   </section>
 
+  <!-- Reusable Full-Screen Action Page (Choose Location, Make Offer, Chat with Seller) -->
+  <section class="action-full-page" id="actionFullPage" aria-label="Action View" aria-hidden="true">
+    <header class="action-page-header">
+      <button class="detail-back-btn" id="actionPageBackBtn" type="button" aria-label="Back">
+        <i class="fa-solid fa-arrow-left"></i> Back
+      </button>
+      <h3 class="action-page-title" id="actionPageTitle">Page</h3>
+    </header>
+    <div class="action-page-body" id="actionPageBody"></div>
+    <div class="action-page-footer hidden" id="actionPageFooter">
+      <div class="action-page-footer-inner" id="actionPageFooterInner"></div>
+    </div>
+  </section>
+
   <!-- Reusable Native-Style Modal -->
   <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-hidden="true">
     <div class="modal-sheet" id="modalSheet">
@@ -3121,13 +3217,136 @@
       }
     }
 
+    const actionFullPageEl = document.getElementById("actionFullPage");
+    const actionPageTitleEl = document.getElementById("actionPageTitle");
+    const actionPageBodyEl = document.getElementById("actionPageBody");
+    const actionPageFooterEl = document.getElementById("actionPageFooter");
+    const actionPageFooterInnerEl = document.getElementById("actionPageFooterInner");
+    let actionPagePushedHistory = false;
+
+    function closeActionPage(fromPopState = false) {
+      if (actionFullPageEl) {
+        actionFullPageEl.classList.remove("open", "has-footer", "is-chat");
+        actionFullPageEl.setAttribute("aria-hidden", "true");
+      }
+      if (actionPageBodyEl) {
+        actionPageBodyEl.innerHTML = "";
+      }
+      if (actionPageFooterInnerEl) {
+        actionPageFooterInnerEl.innerHTML = "";
+      }
+      if (actionPageFooterEl) {
+        actionPageFooterEl.classList.add("hidden");
+      }
+      document.body.classList.remove("modal-open");
+      if (state.activeChatListener) {
+        try { state.activeChatListener(); } catch {}
+        state.activeChatListener = null;
+      }
+      if (!fromPopState && actionPagePushedHistory) {
+        actionPagePushedHistory = false;
+        try {
+          if (window.history && window.history.state && window.history.state.actionPage) {
+            window.history.back();
+          }
+        } catch {}
+      } else {
+        actionPagePushedHistory = false;
+      }
+    }
+
+    function openActionPage({ title, bodyHtml, footerHtml = "", isChat = false, onOpen = null }) {
+      if (!actionFullPageEl || !actionPageTitleEl || !actionPageBodyEl || !actionPageFooterEl || !actionPageFooterInnerEl) {
+        showToast("Action page container is missing in DOM (#actionFullPage).", "error");
+        return false;
+      }
+      try {
+        closeModal();
+        if (state.activeChatListener) {
+          try { state.activeChatListener(); } catch {}
+          state.activeChatListener = null;
+        }
+        actionPageTitleEl.textContent = title || "";
+        actionPageBodyEl.innerHTML = bodyHtml || "";
+        actionPageBodyEl.scrollTop = 0;
+        actionFullPageEl.classList.toggle("is-chat", Boolean(isChat));
+        if (footerHtml) {
+          actionPageFooterInnerEl.innerHTML = footerHtml;
+          actionPageFooterEl.classList.remove("hidden");
+          actionFullPageEl.classList.add("has-footer");
+        } else {
+          actionPageFooterInnerEl.innerHTML = "";
+          actionPageFooterEl.classList.add("hidden");
+          actionFullPageEl.classList.remove("has-footer");
+        }
+        actionFullPageEl.classList.add("open");
+        actionFullPageEl.setAttribute("aria-hidden", "false");
+        document.body.classList.add("modal-open");
+        if (!window.AndroidBridge && !actionPagePushedHistory && window.history && typeof window.history.pushState === "function") {
+          try {
+            window.history.pushState({ actionPage: true }, "");
+            actionPagePushedHistory = true;
+          } catch {}
+        }
+        if (typeof onOpen === "function") {
+          onOpen();
+        }
+        return true;
+      } catch (err) {
+        console.error("openActionPage error:", err);
+        closeActionPage();
+        showToast("Page error: " + (err && err.message ? err.message : String(err || "Unknown error")), "error");
+        return false;
+      }
+    }
+
+    const actionPageBackBtnEl = document.getElementById("actionPageBackBtn");
+    if (actionPageBackBtnEl) {
+      actionPageBackBtnEl.addEventListener("click", () => closeActionPage(false));
+    }
+    window.addEventListener("popstate", () => {
+      if (actionFullPageEl && actionFullPageEl.classList.contains("open")) {
+        closeActionPage(true);
+      }
+    });
+    window.handleAndroidBackPress = function () {
+      try {
+        if (actionFullPageEl && actionFullPageEl.classList.contains("open")) {
+          closeActionPage(false);
+          return "handled";
+        }
+        if (modalBackdrop && modalBackdrop.classList.contains("open")) {
+          closeModal();
+          return "handled";
+        }
+        if (productDetailPageEl && productDetailPageEl.classList.contains("open")) {
+          closeProductDetail();
+          return "handled";
+        }
+        const authPageEl = document.getElementById("authPage");
+        if (authPageEl && authPageEl.classList.contains("active") && typeof closeAuthPage === "function") {
+          closeAuthPage();
+          return "handled";
+        }
+        if (state.activeNav && state.activeNav !== "home" && typeof switchNav === "function") {
+          switchNav("home");
+          return "handled";
+        }
+      } catch (e) {}
+      return "unhandled";
+    };
+
     document.getElementById("modalCloseBtn").addEventListener("click", closeModal);
     modalBackdrop.addEventListener("click", (e) => {
       if (e.target === modalBackdrop) closeModal();
     });
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && modalBackdrop.classList.contains("open")) {
-        closeModal();
+      if (e.key === "Escape") {
+        if (actionFullPageEl && actionFullPageEl.classList.contains("open")) {
+          closeActionPage(false);
+        } else if (modalBackdrop.classList.contains("open")) {
+          closeModal();
+        }
       }
     });
 
@@ -4010,7 +4229,7 @@
        ========================================================= */
     document.getElementById("locationBtn").addEventListener("click", () => {
       try {
-        openModal({
+        openActionPage({
           title: "Choose Location",
           bodyHtml: `
             <button class="btn btn-outline btn-block" id="modalUseGpsBtn" type="button" style="margin-bottom:14px;">
@@ -4033,22 +4252,22 @@
                     const lbl = document.getElementById("currentLocationLabel");
                     if (lbl) lbl.textContent = coords.city;
                   }
-                  closeModal();
+                  closeActionPage();
                 }, (errMsg) => {
-                  closeModal();
+                  closeActionPage();
                   if (errMsg) showToast(errMsg, "error");
                 });
               } catch (gpsErr) {
-                closeModal();
+                closeActionPage();
                 showToast("GPS error: " + (gpsErr && gpsErr.message ? gpsErr.message : String(gpsErr)), "error");
               }
             });
-            modalBody.querySelectorAll(".city-choice-btn").forEach(btn => {
+            actionPageBodyEl.querySelectorAll(".city-choice-btn").forEach(btn => {
               btn.addEventListener("click", () => {
                 state.selectedCity = btn.dataset.city;
                 localStorage.setItem(STORAGE_KEYS.CITY, state.selectedCity);
                 document.getElementById("currentLocationLabel").textContent = state.selectedCity;
-                closeModal();
+                closeActionPage();
                 renderHomeFeeds();
                 if (state.activeNav === "search") renderSearchResults();
               });
@@ -4056,8 +4275,8 @@
           }
         });
       } catch (err) {
-        closeModal();
-        showToast("Location dialog error: " + (err && err.message ? err.message : String(err)), "error");
+        closeActionPage();
+        showToast("Location page error: " + (err && err.message ? err.message : String(err)), "error");
       }
     });
 
@@ -4856,7 +5075,7 @@
               try {
                 await startChatWithSeller(p);
               } catch (err) {
-                closeModal();
+                closeActionPage();
                 showToast("Unable to open chat: " + (err && err.message ? err.message : String(err || "Unknown error")), "error");
               } finally {
                 chatBtn.disabled = false;
@@ -4869,7 +5088,7 @@
               try {
                 openOfferDialog(p);
               } catch (err) {
-                closeModal();
+                closeActionPage();
                 showToast("Unable to open offer dialog: " + (err && err.message ? err.message : String(err || "Unknown error")), "error");
               }
             });
@@ -4964,7 +5183,7 @@
             }).join("")}
           </div>` : "";
 
-        openModal({
+        openActionPage({
           title: "Make an Offer",
           bodyHtml: `
             <p style="font-size:13px;color:var(--text-secondary);margin-bottom:10px;">
@@ -4989,7 +5208,7 @@
             const noteInp = document.getElementById("offerNoteInput");
             const sendBtn = document.getElementById("sendOfferBtn");
 
-            modalBody.querySelectorAll(".offer-preset-chip").forEach(chip => {
+            actionPageBodyEl.querySelectorAll(".offer-preset-chip").forEach(chip => {
               chip.addEventListener("click", () => {
                 if (priceInp) priceInp.value = chip.dataset.offerAmt;
               });
@@ -5032,7 +5251,7 @@
           }
         });
       } catch (err) {
-        closeModal();
+        closeActionPage();
         showToast("Unable to open offer dialog: " + (err && err.message ? err.message : String(err || "Unknown error")), "error");
       }
     }
@@ -5872,7 +6091,7 @@
         await openChatThreadModal(chatId);
         return true;
       } catch (err) {
-        closeModal();
+        closeActionPage();
         showToast("Unable to start chat: " + (err && err.message ? err.message : "Permission denied"), "error");
         return false;
       }
@@ -5930,13 +6149,13 @@
         }
       } catch (err) {
         if (!chat) {
-          closeModal();
+          closeActionPage();
           showToast("Unable to load chat: " + (err && err.message ? err.message : "Permission denied"), "error");
           return;
         }
       }
       if (!chat) {
-        closeModal();
+        closeActionPage();
         showToast("Conversation not found.", "error");
         return;
       }
@@ -5946,11 +6165,11 @@
       // Reset unread count
       update(ref(state.db, `chats/${chatId}/unread`), { [state.user.uid]: 0 }).catch(() => {});
 
-      openModal({
+      openActionPage({
         title: `${otherName}`,
-        sheetClass: "modal-sheet-chat",
+        isChat: true,
         bodyHtml: `
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border-radius:12px;background:var(--bg);margin-bottom:10px;flex-shrink:0;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border-radius:12px;background:var(--card);border:1px solid var(--border);margin-bottom:10px;flex-shrink:0;">
             <div style="display:flex;align-items:center;gap:10px;min-width:0;">
               <img class="chat-thumb" style="width:42px;height:42px;" src="${safeImgUrl(chat.productImage)}" onerror="this.src='${FALLBACK_SVG}'" />
               <div style="min-width:0;">
@@ -6017,7 +6236,7 @@
                 await set(ref(state.db, `userBlocks/${state.user.uid}/${otherUid}`), true);
                 showToast("User blocked.", "warning");
               }
-              closeModal();
+              closeActionPage();
             } catch (err) {
               showToast(err.message, "error");
             }
@@ -6173,6 +6392,7 @@
       }
       if (!state.user) {
         if (promptMsg) showToast(promptMsg, "info");
+        closeActionPage();
         closeProductDetail();
         openAuthPage();
         return false;

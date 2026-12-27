@@ -1087,9 +1087,6 @@
       bottom: 0;
       left: 0;
       inset: 0;
-      width: 100%;
-      height: 100vh;
-      height: 100dvh;
       background: rgba(15, 20, 26, 0.72);
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
@@ -1101,49 +1098,40 @@
       pointer-events: none;
       align-items: flex-end;
       justify-content: center;
-      padding: 12px 10px 0;
-      overflow: hidden;
+      padding: 0;
     }
     .modal-backdrop.open {
-      display: flex !important;
-      visibility: visible !important;
-      opacity: 1 !important;
-      pointer-events: auto !important;
+      display: flex;
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
     }
 
     .modal-sheet {
       position: relative;
       z-index: 100001;
-      width: min(100%, 640px);
-      max-width: 640px;
+      width: 100%;
+      max-width: 560px;
       height: auto;
-      min-height: 0;
       max-height: 88vh;
-      max-height: 88dvh;
-      max-height: min(88vh, 100%);
-      max-height: min(88dvh, 100%);
       background: var(--card, #FFFFFF);
       color: var(--text, #20252B);
       border: 1px solid var(--border, #E8ECEF);
       border-bottom: none;
-      border-radius: 22px 22px 0 0;
+      border-radius: 24px 24px 0 0;
       overflow: hidden;
       display: flex;
       flex-direction: column;
       box-shadow: var(--shadow-lg);
-      opacity: 1 !important;
-      visibility: visible !important;
-      transform: none !important;
-      pointer-events: auto !important;
-      animation: none !important;
+      opacity: 1;
+      visibility: visible;
+      transform: none;
+      pointer-events: auto;
+      animation: none;
     }
     .modal-sheet.modal-sheet-chat {
-      height: 85vh;
-      height: 85dvh;
+      height: 80vh;
       max-height: 88vh;
-      max-height: 88dvh;
-      max-height: min(88vh, 100%);
-      max-height: min(88dvh, 100%);
     }
 
     /* Auth Check Splash Screen */
@@ -1683,17 +1671,6 @@
       pointer-events: auto;
     }
 
-    @media (min-width: 640px) {
-      .modal-backdrop {
-        align-items: center;
-        padding: 16px;
-      }
-      .modal-sheet {
-        border-radius: 22px;
-        border-bottom: 1px solid var(--border, #E8ECEF);
-      }
-    }
-
     .modal-header {
       padding: 14px 18px;
       border-bottom: 1px solid var(--border);
@@ -1734,14 +1711,14 @@
     .modal-sheet.modal-sheet-chat .modal-body {
       display: flex;
       flex-direction: column;
-      flex: 1 1 0%;
+      flex: 1 1 auto;
       min-height: 0;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
       padding-bottom: 10px;
     }
     .modal-footer {
-      padding: 12px 18px calc(14px + env(safe-area-inset-bottom, 0px));
+      padding: 12px 18px calc(18px + env(safe-area-inset-bottom, 0px));
       border-top: 1px solid var(--border);
       background: var(--card);
       display: flex;
@@ -3059,44 +3036,22 @@
     const modalBody = document.getElementById("modalBody");
     const modalFooter = document.getElementById("modalFooter");
 
-    function syncModalViewport() {
-      if (!modalBackdrop || !modalBackdrop.classList.contains("open")) return;
-      const vv = window.visualViewport;
-      if (!vv) {
-        modalBackdrop.style.top = "";
-        modalBackdrop.style.left = "";
-        modalBackdrop.style.width = "";
-        modalBackdrop.style.height = "";
-        modalBackdrop.style.bottom = "";
-        modalBackdrop.style.right = "";
-        return;
-      }
-      modalBackdrop.style.top = vv.offsetTop + "px";
-      modalBackdrop.style.left = vv.offsetLeft + "px";
-      modalBackdrop.style.width = vv.width + "px";
-      modalBackdrop.style.height = vv.height + "px";
-      modalBackdrop.style.bottom = "auto";
-      modalBackdrop.style.right = "auto";
-    }
+    let modalOpenSeq = 0;
+    let modalFallbackTimer = null;
 
     function closeModal() {
+      modalOpenSeq++;
+      if (modalFallbackTimer) {
+        clearTimeout(modalFallbackTimer);
+        modalFallbackTimer = null;
+      }
       if (modalBackdrop) {
         modalBackdrop.classList.remove("open");
         modalBackdrop.setAttribute("aria-hidden", "true");
-        modalBackdrop.style.display = "";
-        modalBackdrop.style.pointerEvents = "";
-        modalBackdrop.style.top = "";
-        modalBackdrop.style.left = "";
-        modalBackdrop.style.width = "";
-        modalBackdrop.style.height = "";
-        modalBackdrop.style.bottom = "";
-        modalBackdrop.style.right = "";
       }
       if (modalSheet) {
         modalSheet.className = "modal-sheet";
-        modalSheet.style.display = "";
         modalSheet.style.opacity = "";
-        modalSheet.style.visibility = "";
         modalSheet.style.transform = "";
       }
       document.body.classList.remove("modal-open");
@@ -3110,6 +3065,11 @@
       if (!modalBackdrop || !modalSheet || !modalTitle || !modalBody || !modalFooter) {
         showToast("Dialog container is missing in DOM (#modalBackdrop/#modalSheet).", "error");
         return false;
+      }
+      const seq = ++modalOpenSeq;
+      if (modalFallbackTimer) {
+        clearTimeout(modalFallbackTimer);
+        modalFallbackTimer = null;
       }
       try {
         modalTitle.textContent = title || "Dialog";
@@ -3127,19 +3087,31 @@
           modalFooter.innerHTML = "";
           modalFooter.classList.add("hidden");
         }
-        modalBackdrop.style.display = "flex";
-        modalBackdrop.style.pointerEvents = "auto";
         modalBackdrop.classList.add("open");
         modalBackdrop.setAttribute("aria-hidden", "false");
-        modalSheet.style.display = "flex";
         modalSheet.style.opacity = "1";
-        modalSheet.style.visibility = "visible";
         modalSheet.style.transform = "none";
         document.body.classList.add("modal-open");
-        syncModalViewport();
         if (typeof onOpen === "function") {
           onOpen();
         }
+        const hNow = modalSheet.offsetHeight;
+        if (typeof hNow === "number" && hNow < 80) {
+          closeModal();
+          showToast("Modal render failed: height=" + hNow, "error");
+          return false;
+        }
+        modalFallbackTimer = setTimeout(() => {
+          modalFallbackTimer = null;
+          if (seq !== modalOpenSeq || !modalBackdrop.classList.contains("open")) return;
+          modalSheet.style.opacity = "1";
+          modalSheet.style.transform = "none";
+          const hLater = modalSheet.offsetHeight;
+          if (typeof hLater === "number" && hLater < 80) {
+            closeModal();
+            showToast("Modal render failed: height=" + hLater, "error");
+          }
+        }, 300);
         return true;
       } catch (err) {
         console.error("openModal error:", err);
@@ -3148,12 +3120,6 @@
         return false;
       }
     }
-
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener("resize", syncModalViewport);
-      window.visualViewport.addEventListener("scroll", syncModalViewport);
-    }
-    window.addEventListener("resize", syncModalViewport);
 
     document.getElementById("modalCloseBtn").addEventListener("click", closeModal);
     modalBackdrop.addEventListener("click", (e) => {
@@ -6012,7 +5978,6 @@
           if (msgInpEl) {
             msgInpEl.addEventListener("focus", () => {
               setTimeout(() => {
-                syncModalViewport();
                 if (msgsBox) msgsBox.scrollTop = msgsBox.scrollHeight;
               }, 180);
             });

@@ -14,8 +14,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.util.Base64
 import android.util.Log
+import java.io.File
 import java.security.MessageDigest
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
@@ -42,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.location.LocationManagerCompat
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
@@ -81,6 +84,7 @@ class MainActivity : ComponentActivity() {
   private var pendingGeoOrigin: String? = null
   private var pendingGeoCallback: GeolocationPermissions.Callback? = null
   private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
+  private var pendingCameraImageUri: Uri? = null
   private var webViewInstance: WebView? = null
   private var pendingGoogleAuthResult: PendingGoogleAuthResult? = null
   private var isLocationPermissionInFlight = false
@@ -863,6 +867,80 @@ class MainActivity : ComponentActivity() {
     notifyWebLocationPermission(granted)
   }
 
+  private fun createCameraOutputUri(): Uri {
+    val dir = File(cacheDir, "camera").apply { mkdirs() }
+    val photoFile = File(dir, "restore_photo_${System.currentTimeMillis()}.jpg")
+    return FileProvider.getUriForFile(this, "${packageName}.fileprovider", photoFile)
+  }
+
+  private fun launchCameraCaptureIntent() {
+    val photoUri = try {
+      createCameraOutputUri()
+    } catch (e: Exception) {
+      pendingCameraImageUri = null
+      pendingFileCallback?.onReceiveValue(null)
+      pendingFileCallback = null
+      webViewInstance?.post {
+        webViewInstance?.evaluateJavascript(
+          "window.showToast && window.showToast('Unable to prepare camera file.', 'error');",
+          null
+        )
+      }
+      return
+    }
+    pendingCameraImageUri = photoUri
+    val captureIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+      putExtra(MediaStore.EXTRA_OUTPUT, photoUri)
+      addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    try {
+      cameraCaptureLauncher.launch(captureIntent)
+    } catch (_: Exception) {
+      pendingCameraImageUri = null
+      pendingFileCallback?.onReceiveValue(null)
+      pendingFileCallback = null
+      webViewInstance?.post {
+        webViewInstance?.evaluateJavascript(
+          "window.showToast && window.showToast('Camera app unavailable on this device. Please choose from Gallery.', 'error');",
+          null
+        )
+      }
+    }
+  }
+
+  private val cameraPermissionLauncher = registerForActivityResult(
+    ActivityResultContracts.RequestPermission()
+  ) { granted ->
+    if (granted) {
+      launchCameraCaptureIntent()
+    } else {
+      pendingCameraImageUri = null
+      pendingFileCallback?.onReceiveValue(null)
+      pendingFileCallback = null
+      webViewInstance?.post {
+        webViewInstance?.evaluateJavascript(
+          "window.showToast && window.showToast('Camera permission denied. Enable Camera in Settings or choose from Gallery.', 'error');",
+          null
+        )
+      }
+    }
+  }
+
+  private val cameraCaptureLauncher = registerForActivityResult(
+    ActivityResultContracts.StartActivityForResult()
+  ) { result ->
+    val callback = pendingFileCallback
+    val capturedUri = pendingCameraImageUri
+    pendingFileCallback = null
+    pendingCameraImageUri = null
+    if (callback == null) return@registerForActivityResult
+    if (result.resultCode == Activity.RESULT_OK && capturedUri != null) {
+      callback.onReceiveValue(arrayOf(capturedUri))
+    } else {
+      callback.onReceiveValue(null)
+    }
+  }
+
   private val fileChooserLauncher = registerForActivityResult(
     ActivityResultContracts.StartActivityForResult()
   ) { result ->
@@ -958,7 +1036,28 @@ class MainActivity : ComponentActivity() {
                     fileChooserParams: FileChooserParams?
                   ): Boolean {
                     pendingFileCallback?.onReceiveValue(null)
+                    pendingCameraImageUri = null
                     pendingFileCallback = filePathCallback
+
+                    val isCapture = fileChooserParams?.isCaptureEnabled == true
+                    if (isCapture) {
+                      val hasCameraPermission = ContextCompat.checkSelfPermission(
+                        this@MainActivity,
+                        Manifest.permission.CAMERA
+                      ) == PackageManager.PERMISSION_GRANTED
+                      if (hasCameraPermission) {
+                        launchCameraCaptureIntent()
+                      } else {
+                        try {
+                          cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                        } catch (_: Exception) {
+                          pendingFileCallback?.onReceiveValue(null)
+                          pendingFileCallback = null
+                          return false
+                        }
+                      }
+                      return true
+                    }
 
                     val allowMultiple =
                       fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE
@@ -988,7 +1087,31 @@ class MainActivity : ComponentActivity() {
                     if (url.startsWith("file:///android_asset/")) {
                       return false
                     }
-                    if (url.startsWith("tel:") || url.startsWith("mailto:") || url.startsWith("https://wa.me/")) {
+                    if (url.startsWith("geo:")) {
+                      val launched = try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        true
+                      } catch (_: Exception) {
+                        false
+                      }
+                      if (!launched) {
+                        val coords = url.removePrefix("geo:").substringBefore("?").trim()
+                        if (coords.isNotEmpty()) {
+                          val webUrl = "https://www.google.com/maps/search/?api=1&query=${Uri.encode(coords)}"
+                          try {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(webUrl)))
+                          } catch (_: Exception) {}
+                        }
+                      }
+                      return true
+                    }
+                    if (
+                      url.startsWith("tel:") ||
+                      url.startsWith("mailto:") ||
+                      url.startsWith("https://wa.me/") ||
+                      url.startsWith("https://www.google.com/maps") ||
+                      url.startsWith("https://maps.google.com")
+                    ) {
                       try {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                       } catch (_: Exception) {}

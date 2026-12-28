@@ -9,6 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <style>
     :root {
       --primary: #20B982;
@@ -1870,6 +1872,73 @@
     .spec-k { font-size: 11px; color: var(--text-secondary); }
     .spec-v { font-size: 13px; font-weight: 600; margin-top: 2px; }
 
+    /* Product Detail Location Map Card */
+    .detail-location-card {
+      padding: 14px;
+    }
+    .detail-location-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .detail-map-box {
+      width: 100%;
+      height: 210px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      position: relative;
+      z-index: 1;
+    }
+    .detail-map-fallback {
+      position: absolute;
+      inset: 0;
+      z-index: 500;
+      background: var(--bg);
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 16px;
+      text-align: center;
+      font-size: 13px;
+    }
+    .detail-map-fallback.hidden {
+      display: none !important;
+    }
+    .detail-map-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    .detail-map-actions .btn {
+      flex: 1 1 140px;
+      min-height: 44px;
+    }
+    .restore-map-pin {
+      width: 34px;
+      height: 34px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      background: #189A6B;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+      display: grid;
+      place-items: center;
+      color: #FFFFFF;
+    }
+    .restore-map-pin i {
+      transform: rotate(45deg);
+      font-size: 14px;
+    }
+
     /* Chat Window */
     .chat-messages {
       display: flex;
@@ -2257,6 +2326,20 @@
           </div>
 
           <div class="form-group">
+            <label class="form-label">Location Privacy on Map</label>
+            <input type="hidden" id="sellLocationPrecision" value="approximate" />
+            <div class="contact-pref-pills" id="locPrecisionGroup">
+              <button class="contact-pref-btn active" id="locPrecApproxBtn" data-precision="approximate" type="button">
+                <i class="fa-solid fa-circle-dot" style="color:var(--primary)"></i> Show approximate area only
+              </button>
+              <button class="contact-pref-btn" id="locPrecExactBtn" data-precision="exact" type="button">
+                <i class="fa-solid fa-location-dot" style="color:var(--primary)"></i> Show exact pin
+              </button>
+            </div>
+            <small style="color:var(--text-secondary);font-size:11.5px;">Approximate shows a ~500 m privacy circle without sharing your exact coordinates.</small>
+          </div>
+
+          <div class="form-group">
             <label class="form-label">Contact Preference *</label>
             <input type="hidden" id="sellAllowCalls" value="true" />
             <div class="contact-pref-pills" id="contactPrefGroup">
@@ -2287,19 +2370,11 @@
               <button class="btn btn-outline btn-sm" id="pickCameraBtn" type="button">
                 <i class="fa-solid fa-camera"></i> Take Photo
               </button>
-              <button class="btn btn-outline btn-sm" id="toggleUrlFallbackBtn" type="button">
-                <i class="fa-solid fa-link"></i> Paste image URL
-              </button>
             </div>
             <input type="file" id="sellGalleryInput" accept="image/*" multiple class="hidden" />
             <input type="file" id="sellCameraInput" accept="image/*" capture="environment" class="hidden" />
 
             <div class="upload-grid" id="sellImagePreviewGrid"></div>
-
-            <div id="urlFallbackBox" class="hidden" style="display:flex;gap:8px;align-items:center;margin-top:8px;">
-              <input class="form-control" id="fallbackImageUrlInput" type="url" placeholder="https://example.com/photo.jpg" />
-              <button class="btn btn-outline btn-sm" id="addFallbackUrlBtn" type="button" style="flex-shrink:0;">Add</button>
-            </div>
 
             <div id="uploadStatusError" class="field-error"></div>
             <div class="field-error" id="err-sellImages"></div>
@@ -2785,8 +2860,10 @@
         onlyLast24h: false
       },
       sellCoords: null,
+      sellCoordsIsExact: true,
       sellGpsPendingCallback: null,
       sellImages: [],
+      detailMap: null,
       lastSubmitAt: 0,
       firebaseInitialized: false,
       firebaseInitPromise: null,
@@ -2977,7 +3054,7 @@
     function uploadToCloudinary(blob, filename, onProgress) {
       return new Promise((resolve, reject) => {
         if (!CLOUDINARY_CLOUD_NAME || CLOUDINARY_CLOUD_NAME.indexOf("YOUR_") === 0 || !CLOUDINARY_UPLOAD_PRESET || CLOUDINARY_UPLOAD_PRESET.indexOf("YOUR_") === 0) {
-          reject(new Error("Cloudinary is not configured. Update CLOUDINARY_CLOUD_NAME and CLOUDINARY_UPLOAD_PRESET in index.html, or use 'Paste image URL'."));
+          reject(new Error("Cloudinary is not configured. Update CLOUDINARY_CLOUD_NAME and CLOUDINARY_UPLOAD_PRESET in index.html."));
           return;
         }
         const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(CLOUDINARY_CLOUD_NAME)}/image/upload`;
@@ -3191,22 +3268,11 @@
         if (typeof onOpen === "function") {
           onOpen();
         }
-        const hNow = modalSheet.offsetHeight;
-        if (typeof hNow === "number" && hNow < 80) {
-          closeModal();
-          showToast("Modal render failed: height=" + hNow, "error");
-          return false;
-        }
         modalFallbackTimer = setTimeout(() => {
           modalFallbackTimer = null;
           if (seq !== modalOpenSeq || !modalBackdrop.classList.contains("open")) return;
           modalSheet.style.opacity = "1";
           modalSheet.style.transform = "none";
-          const hLater = modalSheet.offsetHeight;
-          if (typeof hLater === "number" && hLater < 80) {
-            closeModal();
-            showToast("Modal render failed: height=" + hLater, "error");
-          }
         }, 300);
         return true;
       } catch (err) {
@@ -4548,75 +4614,80 @@
     });
 
     document.getElementById("openFilterBtn").addEventListener("click", () => {
-      openModal({
-        title: "Advanced Filters",
-        bodyHtml: `
-          <div class="form-group">
-            <label class="form-label">Category</label>
-            <select class="form-control" id="fltCategory">
-              <option value="">All Categories</option>
-              ${state.categories.map(c => `<option value="${escapeHtml(c.id)}" ${state.filters.category === c.id ? "selected" : ""}>${escapeHtml(getCategoryLabel(c))}</option>`).join("")}
-            </select>
-          </div>
-          <div class="form-row">
+      try {
+        openActionPage({
+          title: "Advanced Filters",
+          bodyHtml: `
             <div class="form-group">
-              <label class="form-label">Min Price (₹)</label>
-              <input class="form-control" id="fltMinPrice" type="number" min="0" value="${escapeHtml(state.filters.minPrice)}" placeholder="0" />
-            </div>
-            <div class="form-group">
-              <label class="form-label">Max Price (₹)</label>
-              <input class="form-control" id="fltMaxPrice" type="number" min="0" value="${escapeHtml(state.filters.maxPrice)}" placeholder="No limit" />
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label">Condition</label>
-              <select class="form-control" id="fltCondition">
-                <option value="">Any Condition</option>
-                ${["Brand New", "Like New", "Good", "Fair"].map(c => `<option value="${c}" ${state.filters.condition === c ? "selected" : ""}>${c}</option>`).join("")}
+              <label class="form-label">Category</label>
+              <select class="form-control" id="fltCategory">
+                <option value="">All Categories</option>
+                ${state.categories.map(c => `<option value="${escapeHtml(c.id)}" ${state.filters.category === c.id ? "selected" : ""}>${escapeHtml(getCategoryLabel(c))}</option>`).join("")}
               </select>
             </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Min Price (₹)</label>
+                <input class="form-control" id="fltMinPrice" type="number" min="0" value="${escapeHtml(state.filters.minPrice)}" placeholder="0" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Max Price (₹)</label>
+                <input class="form-control" id="fltMaxPrice" type="number" min="0" value="${escapeHtml(state.filters.maxPrice)}" placeholder="No limit" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Condition</label>
+                <select class="form-control" id="fltCondition">
+                  <option value="">Any Condition</option>
+                  ${["Brand New", "Like New", "Good", "Fair"].map(c => `<option value="${c}" ${state.filters.condition === c ? "selected" : ""}>${c}</option>`).join("")}
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Location</label>
+                <select class="form-control" id="fltLocation">
+                  ${INITIAL_CITIES.map(c => `<option value="${c.name === "All Cities" ? "" : escapeHtml(c.name)}" ${state.filters.location === c.name ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}
+                </select>
+              </div>
+            </div>
             <div class="form-group">
-              <label class="form-label">Location</label>
-              <select class="form-control" id="fltLocation">
-                ${INITIAL_CITIES.map(c => `<option value="${c.name === "All Cities" ? "" : escapeHtml(c.name)}" ${state.filters.location === c.name ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}
+              <label class="form-label">Distance Radius</label>
+              <select class="form-control" id="fltDistance">
+                <option value="">Any Distance</option>
+                <option value="5" ${state.filters.maxDistanceKm === "5" ? "selected" : ""}>Within 5 km</option>
+                <option value="15" ${state.filters.maxDistanceKm === "15" ? "selected" : ""}>Within 15 km</option>
+                <option value="50" ${state.filters.maxDistanceKm === "50" ? "selected" : ""}>Within 50 km</option>
+                <option value="100" ${state.filters.maxDistanceKm === "100" ? "selected" : ""}>Within 100 km</option>
               </select>
             </div>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Distance Radius</label>
-            <select class="form-control" id="fltDistance">
-              <option value="">Any Distance</option>
-              <option value="5" ${state.filters.maxDistanceKm === "5" ? "selected" : ""}>Within 5 km</option>
-              <option value="15" ${state.filters.maxDistanceKm === "15" ? "selected" : ""}>Within 15 km</option>
-              <option value="50" ${state.filters.maxDistanceKm === "50" ? "selected" : ""}>Within 50 km</option>
-              <option value="100" ${state.filters.maxDistanceKm === "100" ? "selected" : ""}>Within 100 km</option>
-            </select>
-          </div>
-        `,
-        footerHtml: `
-          <button class="btn btn-outline" id="resetFiltersBtn" type="button">Reset</button>
-          <button class="btn btn-primary" id="applyFiltersBtn" type="button" style="flex:1">Apply Filters</button>
-        `,
-        onOpen: () => {
-          document.getElementById("resetFiltersBtn").addEventListener("click", () => {
-            state.filters = { ...state.filters, category: "", subcategory: "", minPrice: "", maxPrice: "", condition: "", location: "", maxDistanceKm: "", onlyUrgent: false, onlyFeatured: false, onlyLast24h: false };
-            closeModal();
-            switchNav("search");
-          });
-          document.getElementById("applyFiltersBtn").addEventListener("click", () => {
-            state.filters.category = document.getElementById("fltCategory").value;
-            state.filters.minPrice = document.getElementById("fltMinPrice").value;
-            state.filters.maxPrice = document.getElementById("fltMaxPrice").value;
-            state.filters.condition = document.getElementById("fltCondition").value;
-            state.filters.location = document.getElementById("fltLocation").value;
-            state.filters.maxDistanceKm = document.getElementById("fltDistance").value;
-            if (state.filters.maxDistanceKm && !getActiveCoords()) requestGpsLocation();
-            closeModal();
-            switchNav("search");
-          });
-        }
-      });
+          `,
+          footerHtml: `
+            <button class="btn btn-outline" id="resetFiltersBtn" type="button" style="min-height:48px;">Reset</button>
+            <button class="btn btn-primary" id="applyFiltersBtn" type="button" style="flex:1;min-height:48px;">Apply Filters</button>
+          `,
+          onOpen: () => {
+            document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+              state.filters = { ...state.filters, category: "", subcategory: "", minPrice: "", maxPrice: "", condition: "", location: "", maxDistanceKm: "", onlyUrgent: false, onlyFeatured: false, onlyLast24h: false };
+              closeActionPage();
+              switchNav("search");
+            });
+            document.getElementById("applyFiltersBtn").addEventListener("click", () => {
+              state.filters.category = document.getElementById("fltCategory").value;
+              state.filters.minPrice = document.getElementById("fltMinPrice").value;
+              state.filters.maxPrice = document.getElementById("fltMaxPrice").value;
+              state.filters.condition = document.getElementById("fltCondition").value;
+              state.filters.location = document.getElementById("fltLocation").value;
+              state.filters.maxDistanceKm = document.getElementById("fltDistance").value;
+              if (state.filters.maxDistanceKm && !getActiveCoords()) requestGpsLocation();
+              closeActionPage();
+              switchNav("search");
+            });
+          }
+        });
+      } catch (err) {
+        closeActionPage();
+        showToast("Filter page error: " + (err && err.message ? err.message : String(err)), "error");
+      }
     });
 
     function renderSearchResults() {
@@ -4768,8 +4839,17 @@
       detailPageErrorEl.classList.add("visible");
     }
 
+    function destroyDetailMap() {
+      if (state.detailMap) {
+        try { state.detailMap.remove(); } catch {}
+        state.detailMap = null;
+      }
+    }
+
     function closeProductDetail() {
+      closeActionPage();
       closeModal();
+      destroyDetailMap();
       if (productDetailPageEl) {
         productDetailPageEl.classList.remove("open");
         productDetailPageEl.setAttribute("aria-hidden", "true");
@@ -4789,6 +4869,7 @@
 
     async function openProductDetail(productId) {
       closeModal();
+      destroyDetailMap();
       setDetailPageError("");
       state.lastScrollY = window.scrollY || 0;
 
@@ -4921,11 +5002,37 @@
 
           <div class="spec-grid">
             <div class="spec-box"><div class="spec-k">Condition</div><div class="spec-v">${escapeHtml(p.condition || "Used")}</div></div>
-            <div class="spec-box"><div class="spec-k">Location</div><div class="spec-v">${escapeHtml(p.location || "India")}${detailDistText ? ` · ${escapeHtml(detailDistText)}` : ""}</div></div>
+            <div class="spec-box"><div class="spec-k">Posted</div><div class="spec-v">${escapeHtml(timeAgo(p.createdAt))} · ${new Date(p.createdAt || Date.now()).toLocaleDateString()}</div></div>
             <div class="spec-box"><div class="spec-k">Brand</div><div class="spec-v">${escapeHtml(p.brand || "—")}</div></div>
             <div class="spec-box"><div class="spec-k">Model</div><div class="spec-v">${escapeHtml(p.model || "—")}</div></div>
-            <div class="spec-box"><div class="spec-k">Posted</div><div class="spec-v">${escapeHtml(timeAgo(p.createdAt))} · ${new Date(p.createdAt || Date.now()).toLocaleDateString()}</div></div>
-            <div class="spec-box"><div class="spec-k">Views</div><div class="spec-v" id="detailViewsValue">${displayViews}</div></div>
+            <div class="spec-box" style="grid-column:1/-1;"><div class="spec-k">Views</div><div class="spec-v" id="detailViewsValue">${displayViews}</div></div>
+          </div>
+
+          <!-- Location Map Card -->
+          <div class="form-card detail-location-card" id="detailLocationCard">
+            <div class="detail-location-head">
+              <div>
+                <div style="font-weight:700;font-size:15px;"><i class="fa-solid fa-location-dot" style="color:var(--primary)"></i> Location</div>
+                <div style="font-size:13.5px;font-weight:600;margin-top:3px;">${escapeHtml(p.location || "India")}${detailDistText ? ` · <span style="color:var(--primary)">${escapeHtml(detailDistText)}</span>` : ""}</div>
+                ${hasValidCoords(p) ? `<div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;">${p.locationPrecision === "exact" ? "Exact seller pin" : "Approximate area (~500 m radius)"}</div>` : ""}
+              </div>
+            </div>
+            ${hasValidCoords(p) ? `
+              <div class="detail-map-box" id="detailLocationMap">
+                <div class="detail-map-fallback hidden" id="detailMapFallback">
+                  <i class="fa-solid fa-map-location-dot" style="font-size:22px;color:var(--primary)"></i>
+                  <div id="detailMapFallbackText">Map tiles could not load. Please check your internet connection.</div>
+                </div>
+              </div>
+              <div class="detail-map-actions">
+                <button class="btn btn-outline btn-sm" id="openGoogleMapsBtn" type="button">
+                  <i class="fa-solid fa-map-pin" style="color:var(--primary)"></i> Open in Google Maps
+                </button>
+                <button class="btn btn-primary btn-sm" id="getDirectionsBtn" type="button">
+                  <i class="fa-solid fa-diamond-turn-right"></i> Get Directions
+                </button>
+              </div>
+            ` : `<div style="font-size:12px;color:var(--text-secondary);">Map preview is unavailable for this listing (no coordinates saved).</div>`}
           </div>
 
           <div class="form-card" style="padding:14px;">
@@ -4971,6 +5078,112 @@
             </div>
           ` : ""}
         `;
+
+        if (hasValidCoords(p)) {
+          const mapLat = Number(p.latitude);
+          const mapLng = Number(p.longitude);
+          const isApprox = p.locationPrecision !== "exact";
+          const mapEl = document.getElementById("detailLocationMap");
+          const fallbackEl = document.getElementById("detailMapFallback");
+          const fallbackTextEl = document.getElementById("detailMapFallbackText");
+
+          if (mapEl) {
+            if (typeof window.L === "undefined") {
+              if (fallbackEl && fallbackTextEl) {
+                fallbackTextEl.textContent = "Map preview unavailable offline. Use the Google Maps buttons below.";
+                fallbackEl.classList.remove("hidden");
+              }
+            } else {
+              try {
+                const map = window.L.map(mapEl, { zoomControl: true, attributionControl: true }).setView([mapLat, mapLng], isApprox ? 14 : 15);
+                state.detailMap = map;
+
+                const tiles = window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                  maxZoom: 19,
+                  attribution: "&copy; OpenStreetMap"
+                });
+                let tileLoads = 0;
+                let tileErrors = 0;
+                tiles.on("tileload", () => {
+                  tileLoads++;
+                  if (fallbackEl) fallbackEl.classList.add("hidden");
+                });
+                tiles.on("tileerror", () => {
+                  tileErrors++;
+                  if (tileLoads === 0 && tileErrors >= 2 && fallbackEl && fallbackTextEl) {
+                    fallbackTextEl.textContent = "Map tiles could not load (you may be offline). Use the buttons below.";
+                    fallbackEl.classList.remove("hidden");
+                  }
+                });
+                tiles.addTo(map);
+
+                if (navigator.onLine === false && fallbackEl && fallbackTextEl) {
+                  fallbackTextEl.textContent = "You appear to be offline. Map tiles could not load.";
+                  fallbackEl.classList.remove("hidden");
+                }
+
+                if (isApprox) {
+                  window.L.circle([mapLat, mapLng], {
+                    radius: 500,
+                    color: "#15845D",
+                    fillColor: "#20B982",
+                    fillOpacity: 0.22,
+                    weight: 2
+                  }).addTo(map);
+                } else {
+                  const pinIcon = window.L.divIcon({
+                    className: "",
+                    html: '<div class="restore-map-pin"><i class="fa-solid fa-location-dot"></i></div>',
+                    iconSize: [34, 34],
+                    iconAnchor: [17, 34]
+                  });
+                  window.L.marker([mapLat, mapLng], { icon: pinIcon }).addTo(map);
+                }
+
+                requestAnimationFrame(() => {
+                  try { if (state.detailMap === map) map.invalidateSize(); } catch {}
+                });
+                setTimeout(() => {
+                  try { if (state.detailMap === map) map.invalidateSize(); } catch {}
+                }, 160);
+                setTimeout(() => {
+                  try { if (state.detailMap === map) map.invalidateSize(); } catch {}
+                }, 420);
+              } catch (mapErr) {
+                if (fallbackEl && fallbackTextEl) {
+                  fallbackTextEl.textContent = "Unable to render map preview: " + (mapErr && mapErr.message ? mapErr.message : "Error");
+                  fallbackEl.classList.remove("hidden");
+                }
+              }
+            }
+          }
+
+          const openMapsBtn = document.getElementById("openGoogleMapsBtn");
+          if (openMapsBtn) {
+            openMapsBtn.addEventListener("click", () => {
+              const gmapsWebUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapLat + "," + mapLng)}`;
+              const isAndroidEnv = Boolean(window.AndroidBridge) || /Android/i.test(navigator.userAgent || "");
+              if (isAndroidEnv) {
+                const label = isApprox ? `${p.location || "Listing"} area` : (p.location || "Seller Location");
+                window.location.href = `geo:${mapLat},${mapLng}?q=${encodeURIComponent(`${mapLat},${mapLng}(${label})`)}`;
+              } else {
+                window.open(gmapsWebUrl, "_blank", "noopener");
+              }
+            });
+          }
+
+          const getDirBtn = document.getElementById("getDirectionsBtn");
+          if (getDirBtn) {
+            getDirBtn.addEventListener("click", () => {
+              const dirUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapLat + "," + mapLng)}`;
+              if (window.AndroidBridge) {
+                window.location.href = dirUrl;
+              } else {
+                window.open(dirUrl, "_blank", "noopener");
+              }
+            });
+          }
+        }
 
         const loginContactBtn = document.getElementById("detailLoginContactBtn");
         if (loginContactBtn) {
@@ -5514,6 +5727,31 @@
       }
     }
 
+    function setLocationPrecision(prec) {
+      const val = prec === "exact" ? "exact" : "approximate";
+      const inp = document.getElementById("sellLocationPrecision");
+      if (inp) inp.value = val;
+      document.querySelectorAll("#locPrecisionGroup .contact-pref-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.precision === val);
+      });
+    }
+
+    document.querySelectorAll("#locPrecisionGroup .contact-pref-btn").forEach(btn => {
+      btn.addEventListener("click", () => setLocationPrecision(btn.dataset.precision));
+    });
+
+    function offsetApproxCoords(lat, lng) {
+      const angle = Math.random() * 2 * Math.PI;
+      const distMeters = 120 + Math.random() * 200;
+      const dLat = (distMeters * Math.cos(angle)) / 111320;
+      const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+      const dLng = (distMeters * Math.sin(angle)) / (111320 * cosLat);
+      return {
+        lat: Number((lat + dLat).toFixed(5)),
+        lng: Number((lng + dLng).toFixed(5))
+      };
+    }
+
     document.getElementById("pickGalleryBtn").addEventListener("click", () => {
       const inp = document.getElementById("sellGalleryInput");
       inp.value = "";
@@ -5527,34 +5765,6 @@
     document.getElementById("sellGalleryInput").addEventListener("change", (e) => handleSelectedImageFiles(e.target.files));
     document.getElementById("sellCameraInput").addEventListener("change", (e) => handleSelectedImageFiles(e.target.files));
 
-    document.getElementById("toggleUrlFallbackBtn").addEventListener("click", () => {
-      document.getElementById("urlFallbackBox").classList.toggle("hidden");
-    });
-    document.getElementById("addFallbackUrlBtn").addEventListener("click", () => {
-      setUploadError("");
-      const inp = document.getElementById("fallbackImageUrlInput");
-      const url = (inp.value || "").trim();
-      if (!isValidHttpsUrl(url)) {
-        setUploadError("Please enter a valid HTTPS image URL (https://...).");
-        return;
-      }
-      if (state.sellImages.length >= MAX_PRODUCT_IMAGES) {
-        showToast(`Maximum ${MAX_PRODUCT_IMAGES} photos allowed per listing.`, "warning");
-        return;
-      }
-      state.sellImages.push({
-        id: "url_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-        url,
-        previewUrl: url,
-        progress: 100,
-        status: "done",
-        errorMsg: ""
-      });
-      inp.value = "";
-      renderSellImagesGrid();
-      document.getElementById("err-sellImages")?.classList.remove("visible");
-    });
-
     function detectSellGpsCoordinates(opts = {}) {
       const quiet = Boolean(opts && opts.quiet);
       const hintEl = document.getElementById("sellGpsHint");
@@ -5562,13 +5772,14 @@
       requestGpsLocation(
         (coords) => {
           state.sellCoords = coords;
+          state.sellCoordsIsExact = true;
           const cityPart = coords.city ? ` · ${coords.city}` : "";
-          document.getElementById("sellGpsStatus").textContent = `GPS Attached (${coords.lat.toFixed(3)}, ${coords.lng.toFixed(3)})${cityPart}`;
+          document.getElementById("sellGpsStatus").textContent = `GPS Attached${cityPart}`;
           if (coords.city) {
             ensureCityOption(document.getElementById("sellLocation"), coords.city);
-            if (hintEl) hintEl.textContent = `Detected city: ${coords.city} (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`;
+            if (hintEl) hintEl.textContent = `Detected city: ${coords.city}. Location saved using your privacy setting below.`;
           } else if (hintEl) {
-            hintEl.textContent = `Coordinates attached (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}). Please verify your city above.`;
+            hintEl.textContent = `GPS attached. Please verify your city above.`;
           }
         },
         (errMsg) => {
@@ -5698,6 +5909,7 @@
       document.getElementById("sellDescription").value = p.description || "";
       ensureCityOption(document.getElementById("sellLocation"), p.location || "Mumbai");
       setContactPreference(p.allowCalls === false ? "chat_only" : "calls");
+      setLocationPrecision(p.locationPrecision === "exact" ? "exact" : "approximate");
 
       document.getElementById("sellPhone").value = p.contactPhone || "";
       if (state.firebaseReady && state.db && state.user) {
@@ -5710,9 +5922,11 @@
 
       if (p.latitude != null && p.longitude != null) {
         state.sellCoords = { lat: Number(p.latitude), lng: Number(p.longitude), city: p.location || "" };
-        document.getElementById("sellGpsStatus").textContent = `GPS Attached (${Number(p.latitude).toFixed(3)}, ${Number(p.longitude).toFixed(3)})`;
+        state.sellCoordsIsExact = p.locationPrecision === "exact";
+        document.getElementById("sellGpsStatus").textContent = `GPS Attached · ${p.location || "Saved"}`;
       } else {
         state.sellCoords = null;
+        state.sellCoordsIsExact = true;
       }
 
       state.sellImages = (Array.isArray(p.images) ? p.images : []).slice(0, MAX_PRODUCT_IMAGES).map((u, idx) => ({
@@ -5741,7 +5955,9 @@
       renderSellImagesGrid();
       setUploadError("");
       setContactPreference("calls");
+      setLocationPrecision("approximate");
       state.sellCoords = null;
+      state.sellCoordsIsExact = true;
       document.getElementById("sellGpsStatus").textContent = I18N[state.lang].attachGps;
       const hintEl = document.getElementById("sellGpsHint");
       if (hintEl) hintEl.textContent = "";
@@ -5806,7 +6022,7 @@
       }
 
       if (rawUrls.length === 0) {
-        setFieldErr("sellImages", "Upload at least 1 photo (or paste an HTTPS image URL).");
+        setFieldErr("sellImages", "Upload at least 1 photo from Gallery or Camera.");
         valid = false;
       }
 
@@ -5833,6 +6049,8 @@
       const submitBtn = document.getElementById("submitAdBtn");
       submitBtn.disabled = true;
 
+      const locationPrecision = document.getElementById("sellLocationPrecision")?.value === "exact" ? "exact" : "approximate";
+
       // Always ensure finite latitude, longitude & non-empty city on every new/updated listing
       let finalCity = String(location || state.sellCoords?.city || state.userCoords?.city || state.userProfile?.city || "Mumbai").trim() || "Mumbai";
       let lat = state.sellCoords && Number.isFinite(Number(state.sellCoords.lat)) && (Number(state.sellCoords.lat) !== 0 || Number(state.sellCoords.lng) !== 0)
@@ -5841,12 +6059,14 @@
       let lng = state.sellCoords && Number.isFinite(Number(state.sellCoords.lng)) && (Number(state.sellCoords.lat) !== 0 || Number(state.sellCoords.lng) !== 0)
         ? Number(state.sellCoords.lng)
         : null;
+      let usedExactSource = Boolean(state.sellCoordsIsExact);
 
       if ((lat === null || lng === null) && state.userCoords && Number.isFinite(Number(state.userCoords.lat)) && Number.isFinite(Number(state.userCoords.lng))) {
         const userCity = String(state.userCoords.city || "").trim().toLowerCase();
         if (!userCity || userCity === finalCity.toLowerCase()) {
           lat = Number(state.userCoords.lat);
           lng = Number(state.userCoords.lng);
+          usedExactSource = true;
         }
       }
 
@@ -5855,14 +6075,24 @@
         if (resolved) {
           lat = resolved.lat;
           lng = resolved.lng;
+          usedExactSource = true;
         } else if (state.userCoords && Number.isFinite(Number(state.userCoords.lat)) && Number.isFinite(Number(state.userCoords.lng))) {
           lat = Number(state.userCoords.lat);
           lng = Number(state.userCoords.lng);
+          usedExactSource = true;
         } else {
           // Final guaranteed fallback (Mumbai city center) so new listings always carry valid coordinates
           lat = 19.0760;
           lng = 72.8777;
+          usedExactSource = true;
         }
+      }
+
+      // Compute approximate privacy offset ONCE at publish time (not recalculated on view)
+      if (locationPrecision === "approximate" && usedExactSource) {
+        const shifted = offsetApproxCoords(lat, lng);
+        lat = shifted.lat;
+        lng = shifted.lng;
       }
 
       try {
@@ -5873,7 +6103,7 @@
             title, category, subcategory, price, condition, brand, model, description,
             location: finalCity, allowCalls, maskedPhone: allowCalls ? phoneCheck.masked : "",
             contactPhone: null,
-            images: rawUrls, latitude: lat, longitude: lng,
+            images: rawUrls, latitude: lat, longitude: lng, locationPrecision,
             updatedAt: Date.now()
           };
           // Price-drop tracking
@@ -5898,7 +6128,7 @@
             sellerPremium: Boolean(state.userProfile?.premiumSeller),
             title, category, subcategory, price, condition, brand, model, description,
             images: rawUrls, location: finalCity, allowCalls, maskedPhone: allowCalls ? phoneCheck.masked : "",
-            latitude: lat, longitude: lng,
+            latitude: lat, longitude: lng, locationPrecision,
             status: initialStatus,
             featured: false,
             urgent: false,

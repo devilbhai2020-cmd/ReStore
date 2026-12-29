@@ -640,6 +640,38 @@ class MainActivity : ComponentActivity() {
     }
 
     @JavascriptInterface
+    fun shareText(title: String?, text: String?) {
+      val safeTitle = (title ?: "").trim().ifEmpty { "ReStore" }
+      val safeText = (text ?: "").trim()
+      if (safeText.isEmpty()) {
+        runOnUiThread {
+          webViewInstance?.evaluateJavascript(
+            "window.showToast && window.showToast('Nothing to share for this listing.', 'error');",
+            null
+          )
+        }
+        return
+      }
+      runOnUiThread {
+        try {
+          val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, safeTitle)
+            putExtra(Intent.EXTRA_TEXT, safeText)
+          }
+          val chooser = Intent.createChooser(sendIntent, "Share via")
+          startActivity(chooser)
+        } catch (e: Exception) {
+          val msg = JSONObject.quote("Unable to share: ${e.message ?: "No compatible app found"}")
+          webViewInstance?.evaluateJavascript(
+            "window.showToast && window.showToast($msg, 'error');",
+            null
+          )
+        }
+      }
+    }
+
+    @JavascriptInterface
     fun hasLocationPermission(): Boolean {
       return this@MainActivity.hasLocationPermission()
     }

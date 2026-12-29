@@ -1209,7 +1209,6 @@
       el.querySelectorAll(".p-del").forEach(b => b.addEventListener("click", async () => {
         if (!confirm("Permanently delete this listing?")) return;
         try {
-          await remove(ref(state.db, `privateContacts/${b.dataset.id}`)).catch(() => {});
           await remove(ref(state.db, `products/${b.dataset.id}`));
           showToast("Listing deleted.", "info");
         } catch (err) {

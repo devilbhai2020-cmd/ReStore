@@ -162,11 +162,8 @@
     },
 
     "privateContacts": {
-      "$productId": {
-        ".read": "auth != null",
-        ".write": "auth != null && (root.child('products').child($productId).child('sellerId').val() === auth.uid || (data.exists() && data.child('sellerId').val() === auth.uid && !newData.exists()) || (root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false && (root.child('admins').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('role').val() === 'admin')))",
-        ".validate": "!newData.exists() || (newData.hasChildren(['sellerId']) && newData.child('sellerId').isString() && (!newData.child('phone').exists() || newData.child('phone').isString()))"
-      }
+      ".read": false,
+      ".write": false
     }
   }
 }

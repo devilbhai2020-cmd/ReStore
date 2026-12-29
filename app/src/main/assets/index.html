@@ -788,10 +788,6 @@
       background: var(--warning);
       color: #20252B;
     }
-    .btn-whatsapp {
-      background: #25D366;
-      color: #fff;
-    }
     .btn-sm {
       min-height: 36px;
       padding: 0 12px;
@@ -1273,11 +1269,6 @@
       transition: transform 0.12s ease, border-color 0.15s ease;
     }
     .auth-social-btn:active { transform: scale(0.985); }
-    .auth-social-btn.phone-toggle {
-      background: #E8F8F2;
-      border-color: #BDEBD9;
-      color: #15845D;
-    }
     .auth-social-btn:disabled {
       opacity: 0.6;
       cursor: not-allowed;
@@ -1428,57 +1419,8 @@
       box-shadow: none;
       cursor: not-allowed;
     }
-    .phone-auth-panel {
-      background: #F8FAFC;
-      border: 1px solid #E2E8F0;
-      border-radius: 16px;
-      padding: 14px;
-      margin-bottom: 12px;
-      animation: authSlideIn 0.2s ease;
-    }
-    .phone-prefix-row {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      margin-bottom: 12px;
-    }
-    .phone-prefix-badge {
-      min-height: 48px;
-      padding: 0 12px;
-      border-radius: 12px;
-      background: #E8F8F2;
-      color: #15845D;
-      border: 1.5px solid #BDEBD9;
-      font-weight: 800;
-      font-size: 14.5px;
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-    }
-    .otp-boxes {
-      display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      gap: 7px;
-      margin: 8px 0 12px;
-    }
-    .otp-box {
-      width: 100%;
-      height: 48px;
-      border-radius: 12px;
-      border: 1.5px solid #CBD5E1;
-      background: #FFFFFF;
-      text-align: center;
-      font-size: 18px;
-      font-weight: 800;
-      color: #111827;
-      outline: none;
-    }
-    .otp-box:focus {
-      border-color: #20B982;
-      box-shadow: 0 0 0 3px rgba(32, 185, 130, 0.16);
-    }
 
-    /* Sell Image Uploader & Contact Toggle */
+    /* Sell Image Uploader */
     .upload-action-row {
       display: flex;
       gap: 8px;
@@ -1999,6 +1941,31 @@
       flex-wrap: wrap;
       margin-bottom: 12px;
     }
+    .chat-safety-tip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 10px 9px 12px;
+      border-radius: 12px;
+      background: var(--primary-soft);
+      border: 1px solid rgba(32, 185, 130, 0.28);
+      color: var(--text);
+      font-size: 12px;
+      line-height: 1.4;
+      font-weight: 500;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .chat-safety-dismiss {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
 
     /* Toast */
     .toast-stack {
@@ -2340,25 +2307,6 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label">Contact Preference *</label>
-            <input type="hidden" id="sellAllowCalls" value="true" />
-            <div class="contact-pref-pills" id="contactPrefGroup">
-              <button class="contact-pref-btn active" data-pref="calls" type="button">
-                <i class="fa-solid fa-phone" style="color:var(--primary)"></i> Allow Calls &amp; Chat
-              </button>
-              <button class="contact-pref-btn" data-pref="chat_only" type="button">
-                <i class="fa-solid fa-comments" style="color:var(--primary)"></i> Chat Only
-              </button>
-            </div>
-            <div id="sellPhoneWrap">
-              <label class="form-label" for="sellPhone"><span data-i18n="contactNumber">Contact Number (India +91, kept private)</span> *</label>
-              <input class="form-control" id="sellPhone" type="tel" maxlength="16" placeholder="+91 9876543210" />
-              <div class="field-error" id="err-sellPhone"></div>
-              <small style="color:var(--text-secondary);font-size:11.5px;">Hidden from guests. Only logged-in buyers who tap "Show Contact" can see it.</small>
-            </div>
-          </div>
-
-          <div class="form-group">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
               <label class="form-label" style="margin:0;"><span data-i18n="imageUrls">Product Photos (Up to 5)</span> *</label>
               <span id="sellImageCountLabel" style="font-size:12px;font-weight:600;color:var(--text-secondary);">0 / 5</span>
@@ -2453,47 +2401,6 @@
           <i class="fa-brands fa-google" style="color:#EA4335;font-size:17px;"></i>
           <span id="googleSignInText">Continue with Google</span>
         </button>
-
-        <button class="auth-social-btn phone-toggle" id="phoneAuthToggleBtn" type="button">
-          <i class="fa-solid fa-mobile-screen-button"></i>
-          <span>Continue with Phone Number (+91)</span>
-        </button>
-
-        <div class="phone-auth-panel hidden" id="phoneAuthPanel">
-          <div id="phoneStepNumber">
-            <label class="auth-page-label" for="authPhoneInput">Mobile Number (India)</label>
-            <div class="phone-prefix-row">
-              <div class="phone-prefix-badge">+91</div>
-              <input class="auth-page-input" id="authPhoneInput" type="tel" maxlength="10" inputmode="numeric" placeholder="9876543210" style="margin-bottom:0;" />
-            </div>
-            <button class="auth-page-btn" id="sendOtpBtn" type="button">
-              <i class="fa-solid fa-paper-plane"></i> <span id="sendOtpText">Send OTP</span>
-            </button>
-          </div>
-
-          <div id="phoneStepOtp" class="hidden">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-              <label class="auth-page-label" style="margin:0;">Enter 6-Digit OTP</label>
-              <button type="button" id="changePhoneBtn" style="font-size:12px;font-weight:700;color:#15845D;">Change Number</button>
-            </div>
-            <div style="font-size:12px;color:#64748B;margin-bottom:6px;" id="otpSentToLabel">Sent to +91</div>
-            <div class="otp-boxes" id="otpBoxes">
-              <input class="otp-box" type="text" maxlength="1" inputmode="numeric" aria-label="OTP Digit 1" />
-              <input class="otp-box" type="text" maxlength="1" inputmode="numeric" aria-label="OTP Digit 2" />
-              <input class="otp-box" type="text" maxlength="1" inputmode="numeric" aria-label="OTP Digit 3" />
-              <input class="otp-box" type="text" maxlength="1" inputmode="numeric" aria-label="OTP Digit 4" />
-              <input class="otp-box" type="text" maxlength="1" inputmode="numeric" aria-label="OTP Digit 5" />
-              <input class="otp-box" type="text" maxlength="1" inputmode="numeric" aria-label="OTP Digit 6" />
-            </div>
-            <button class="auth-page-btn" id="verifyOtpBtn" type="button">
-              <i class="fa-solid fa-shield-check"></i> <span id="verifyOtpText">Verify OTP &amp; Continue</span>
-            </button>
-            <div style="display:flex;justify-content:center;margin-top:8px;">
-              <button type="button" id="resendOtpBtn" class="auth-forgot-btn" disabled>Resend OTP in 30s</button>
-            </div>
-          </div>
-          <div id="recaptcha-container"></div>
-        </div>
 
         <div class="auth-divider">or continue with email</div>
 
@@ -2727,7 +2634,6 @@
         model: "Model",
         description: "Description",
         location: "Location / City",
-        contactNumber: "Contact Number",
         attachGps: "Attach GPS Coordinates (High Accuracy)",
         imageUrls: "Product Photos (Up to 5)",
         addImage: "Add URL",
@@ -2778,7 +2684,6 @@
         model: "मॉडल",
         description: "विवरण",
         location: "शहर / स्थान",
-        contactNumber: "संपर्क नंबर",
         attachGps: "GPS लोकेशन जोड़ें (High Accuracy)",
         imageUrls: "उत्पाद फोटो (अधिकतम 5)",
         addImage: "URL जोड़ें",
@@ -2904,19 +2809,42 @@
       return isValidHttpsUrl(url) ? url.trim() : FALLBACK_SVG;
     }
 
-    function validateIndianPhone(raw) {
-      const cleaned = String(raw || "").replace(/[\s\-().]/g, "");
-      const m = cleaned.match(/^(?:\+?91|0)?([6-9]\d{9})$/);
-      if (!m) {
-        return { valid: false, digits10: "", normalized: "", masked: "" };
+    let pendingDeepLinkProductId = (() => {
+      try {
+        return (new URLSearchParams(window.location.search).get("product") || "").trim();
+      } catch {
+        return "";
       }
-      const d = m[1];
-      return {
-        valid: true,
-        digits10: d,
-        normalized: "+91" + d,
-        masked: "+91 " + d.slice(0, 2) + "XXXXXX" + d.slice(-2)
-      };
+    })();
+
+    function maybeOpenDeepLinkedProduct() {
+      if (!pendingDeepLinkProductId) return;
+      const targetId = pendingDeepLinkProductId;
+      pendingDeepLinkProductId = "";
+      try {
+        openProductDetail(targetId);
+      } catch (err) {
+        showToast("Unable to open shared product: " + (err && err.message ? err.message : String(err)), "error");
+      }
+    }
+
+    async function copyTextToClipboard(text) {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      if (!ok) {
+        throw new Error("Clipboard copy is not supported on this device.");
+      }
     }
 
     function ensureCityOption(selectEl, cityName) {
@@ -3227,10 +3155,13 @@
         modalSheet.style.opacity = "";
         modalSheet.style.transform = "";
       }
-      document.body.classList.remove("modal-open");
-      if (state.activeChatListener) {
-        try { state.activeChatListener(); } catch {}
-        state.activeChatListener = null;
+      const actionOpen = Boolean(actionFullPageEl && actionFullPageEl.classList.contains("open"));
+      if (!actionOpen) {
+        document.body.classList.remove("modal-open");
+        if (state.activeChatListener) {
+          try { state.activeChatListener(); } catch {}
+          state.activeChatListener = null;
+        }
       }
     }
 
@@ -3509,6 +3440,7 @@
           renderStatusBanner();
           renderHomeFeeds();
           if (state.activeNav === "search") renderSearchResults();
+          maybeOpenDeepLinkedProduct();
         }
       }, LOADING_TIMEOUT_MS);
     }
@@ -3739,7 +3671,6 @@
             const newProfile = {
               name: user.displayName || (user.email ? user.email.split("@")[0] : "ReStore User"),
               email: user.email || "",
-              phone: user.phoneNumber || "",
               photoURL: user.photoURL || "",
               city: state.selectedCity !== "All Cities" ? state.selectedCity : "Mumbai",
               blocked: false,
@@ -3843,6 +3774,7 @@
         renderHomeFeeds();
         if (state.activeNav === "search") renderSearchResults();
         if (state.activeNav === "profile" && state.profileTab === "myads") renderProfileView();
+        maybeOpenDeepLinkedProduct();
       }, (err) => {
         clearLoadingTimeout();
         state.loadingProducts = false;
@@ -3850,6 +3782,7 @@
         renderStatusBanner();
         renderHomeFeeds();
         showToast("Unable to load listings: " + (err && err.message ? err.message : "Network error"), "error");
+        maybeOpenDeepLinkedProduct();
       }, "public", "products");
 
       // Alerts Feed (Price drops & newly approved items)
@@ -4927,43 +4860,19 @@
         const isMine = Boolean(state.user && state.user.uid === p.sellerId);
         const related = getApprovedProducts().filter(x => x.id !== p.id && x.category === p.category).slice(0, 6);
         const hasDrop = p.previousPrice && Number(p.previousPrice) > Number(p.price);
-        const allowCalls = p.allowCalls !== false;
         const activeCoords = getActiveCoords();
         const detailDist = activeCoords && hasValidCoords(p)
           ? haversineKm(activeCoords.lat, activeCoords.lng, Number(p.latitude), Number(p.longitude))
           : null;
         const detailDistText = formatDistanceLabel(detailDist, true);
-        const maskedDisplay = p.maskedPhone || "+91 98XXXXXX10";
 
-        let contactBoxHtml = "";
-        if (!allowCalls) {
-          contactBoxHtml = `
-            <div class="private-contact-card">
-              <div>
-                <div style="font-weight:700;font-size:13.5px;"><i class="fa-solid fa-comments" style="color:var(--primary)"></i> Chat Only</div>
-                <div style="font-size:12px;color:var(--text-secondary);">Seller prefers in-app messages for this listing.</div>
-              </div>
-              <span class="badge badge-pending">No Calls</span>
-            </div>`;
-        } else if (!state.user) {
-          contactBoxHtml = `
-            <div class="private-contact-card">
-              <div>
-                <div style="font-weight:700;font-size:13.5px;"><i class="fa-solid fa-lock" style="color:var(--primary)"></i> ${escapeHtml(maskedDisplay)}</div>
-                <div style="font-size:12px;color:var(--text-secondary);">Sign in to view seller's verified phone number.</div>
-              </div>
-              <button class="btn btn-primary btn-sm" id="detailLoginContactBtn" type="button">Login to View</button>
-            </div>`;
-        } else {
-          contactBoxHtml = `
-            <div class="private-contact-card" id="detailContactBox">
-              <div>
-                <div style="font-weight:700;font-size:13.5px;"><i class="fa-solid fa-phone" style="color:var(--primary)"></i> Seller Contact Protected</div>
-                <div style="font-size:12px;color:var(--text-secondary);">${escapeHtml(maskedDisplay)} · Tap to reveal</div>
-              </div>
-              <button class="btn btn-primary btn-sm" id="showContactBtn" type="button"><i class="fa-solid fa-eye"></i> Show Contact</button>
-            </div>`;
-        }
+        const contactBoxHtml = `
+          <div class="private-contact-card">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <i class="fa-solid fa-comments" style="color:var(--primary);font-size:16px;"></i>
+              <div style="font-size:13px;font-weight:600;color:var(--text);">Chat with the seller here. Your phone number stays private.</div>
+            </div>
+          </div>`;
 
         detailPageBodyEl.innerHTML = `
           <div class="detail-gallery">
@@ -5185,48 +5094,6 @@
           }
         }
 
-        const loginContactBtn = document.getElementById("detailLoginContactBtn");
-        if (loginContactBtn) {
-          loginContactBtn.addEventListener("click", () => {
-            closeProductDetail();
-            openAuthPage();
-          });
-        }
-        const showContactBtn = document.getElementById("showContactBtn");
-        if (showContactBtn) {
-          showContactBtn.addEventListener("click", async () => {
-            if (!requireAuth()) return;
-            showContactBtn.disabled = true;
-            showContactBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Loading...`;
-            try {
-              const snap = await get(ref(state.db, `privateContacts/${p.id}`));
-              const rawPhone = snap.exists() ? (snap.val()?.phone || "") : (p.contactPhone || "");
-              const check = validateIndianPhone(rawPhone);
-              const displayNum = check.valid ? check.normalized : rawPhone;
-              const digits = String(displayNum || "").replace(/\D/g, "");
-              const box = document.getElementById("detailContactBox");
-              if (!box) return;
-              if (!digits) {
-                box.innerHTML = `<div><strong>Number unavailable</strong><div style="font-size:12px;color:var(--text-secondary);">Seller chose in-app chat.</div></div>`;
-                return;
-              }
-              box.innerHTML = `
-                <div>
-                  <div style="font-weight:800;font-size:15px;color:var(--primary-dark);">${escapeHtml(displayNum)}</div>
-                  <div style="font-size:11.5px;color:var(--text-secondary);">Verified seller phone</div>
-                </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <a class="btn btn-outline btn-sm" href="tel:${escapeHtml(digits)}"><i class="fa-solid fa-phone" style="color:var(--primary)"></i> Call</a>
-                  <a class="btn btn-whatsapp btn-sm" href="https://wa.me/${escapeHtml(digits)}?text=${encodeURIComponent("Hi, I'm interested in your ReStore listing: " + (p.title || ""))}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>
-                </div>`;
-            } catch (err) {
-              showContactBtn.disabled = false;
-              showContactBtn.innerHTML = `<i class="fa-solid fa-eye"></i> Show Contact`;
-              showToast("Could not load contact number: " + (err?.message || "Permission denied"), "error");
-            }
-          });
-        }
-
         detailPageFooterInnerEl.innerHTML = isMine ? `
           <button class="btn btn-outline" id="detailEditMineBtn" type="button" style="flex:1;min-height:48px;"><i class="fa-solid fa-pen"></i> Edit Ad</button>
           <button class="btn btn-primary" id="detailToggleSoldBtn" type="button" style="flex:1;min-height:48px;">${p.status === "sold" ? "Mark Available" : "Mark Sold"}</button>
@@ -5354,18 +5221,36 @@
     }
 
     async function shareProduct(p) {
-      const text = `Check out "${p.title}" for ${formatPrice(p.price)} in ${p.location} on ReStore!`;
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: p.title, text, url: window.location.href });
-          return;
-        } catch {}
-      }
       try {
-        await navigator.clipboard.writeText(`${text} ${window.location.href}`);
-        showToast("Product details copied to clipboard!", "success");
-      } catch {
-        showToast(text, "info");
+        if (!p || !p.id) {
+          throw new Error("Product details are unavailable to share.");
+        }
+        const title = String(p.title || "ReStore Listing").trim();
+        const priceText = formatPrice(p.price || 0);
+        const city = String(p.location || "India").trim();
+        const shareUrl = `https://devilbhai2020-cmd.github.io/ReStore/?product=${encodeURIComponent(p.id)}`;
+        const shareBody = `${title} - ${priceText} in ${city}\n${shareUrl}`;
+
+        if (window.AndroidBridge && typeof window.AndroidBridge.shareText === "function") {
+          window.AndroidBridge.shareText(title, shareBody);
+          return;
+        }
+        if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+          try {
+            await navigator.share({
+              title,
+              text: `${title} - ${priceText} in ${city}`,
+              url: shareUrl
+            });
+            return;
+          } catch (webShareErr) {
+            if (webShareErr && webShareErr.name === "AbortError") return;
+          }
+        }
+        await copyTextToClipboard(shareBody);
+        showToast("Link copied", "success");
+      } catch (err) {
+        showToast("Share failed: " + (err && err.message ? err.message : String(err || "Unknown error")), "error");
       }
     }
 
@@ -5614,19 +5499,6 @@
       }
     }
 
-    function setContactPreference(pref) {
-      const allowCalls = pref !== "chat_only";
-      document.getElementById("sellAllowCalls").value = allowCalls ? "true" : "false";
-      document.getElementById("sellPhoneWrap").classList.toggle("hidden", !allowCalls);
-      document.querySelectorAll("#contactPrefGroup .contact-pref-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.pref === (allowCalls ? "calls" : "chat_only"));
-      });
-    }
-
-    document.querySelectorAll("#contactPrefGroup .contact-pref-btn").forEach(btn => {
-      btn.addEventListener("click", () => setContactPreference(btn.dataset.pref));
-    });
-
     function setUploadError(msg) {
       const el = document.getElementById("uploadStatusError");
       if (!el) return;
@@ -5872,9 +5744,6 @@
       const loggedIn = Boolean(state.user);
       document.getElementById("sellAuthNotice").classList.toggle("hidden", loggedIn);
       document.getElementById("sellProductForm").classList.toggle("hidden", !loggedIn);
-      if (loggedIn && state.userProfile?.phone && !document.getElementById("sellPhone").value) {
-        document.getElementById("sellPhone").value = state.userProfile.phone;
-      }
     }
 
     document.getElementById("sellLoginBtn").addEventListener("click", openAuthPage);
@@ -5908,17 +5777,7 @@
       document.getElementById("sellModel").value = p.model || "";
       document.getElementById("sellDescription").value = p.description || "";
       ensureCityOption(document.getElementById("sellLocation"), p.location || "Mumbai");
-      setContactPreference(p.allowCalls === false ? "chat_only" : "calls");
       setLocationPrecision(p.locationPrecision === "exact" ? "exact" : "approximate");
-
-      document.getElementById("sellPhone").value = p.contactPhone || "";
-      if (state.firebaseReady && state.db && state.user) {
-        get(ref(state.db, `privateContacts/${p.id}`)).then(snap => {
-          if (snap.exists() && snap.val()?.phone) {
-            document.getElementById("sellPhone").value = snap.val().phone;
-          }
-        }).catch(() => {});
-      }
 
       if (p.latitude != null && p.longitude != null) {
         state.sellCoords = { lat: Number(p.latitude), lng: Number(p.longitude), city: p.location || "" };
@@ -5954,7 +5813,6 @@
       state.sellImages = [];
       renderSellImagesGrid();
       setUploadError("");
-      setContactPreference("calls");
       setLocationPrecision("approximate");
       state.sellCoords = null;
       state.sellCoordsIsExact = true;
@@ -5997,8 +5855,6 @@
       const model = document.getElementById("sellModel").value.trim();
       const description = document.getElementById("sellDescription").value.trim();
       const location = document.getElementById("sellLocation").value;
-      const allowCalls = document.getElementById("sellAllowCalls").value !== "false";
-      const contactPhoneRaw = document.getElementById("sellPhone").value.trim();
       const rawUrls = state.sellImages.filter(i => i.status === "done" && isValidHttpsUrl(i.url)).map(i => i.url);
 
       let valid = true;
@@ -6008,18 +5864,6 @@
       if (!price || price <= 0 || !Number.isFinite(price)) { setFieldErr("sellPrice", "Enter a valid positive price."); valid = false; }
       if (description.length < 15) { setFieldErr("sellDescription", "Description must be at least 15 characters."); valid = false; }
       if (!location) { setFieldErr("sellLocation", "Choose a location."); valid = false; }
-
-      let phoneCheck = { valid: true, normalized: "", masked: "" };
-      if (allowCalls) {
-        phoneCheck = validateIndianPhone(contactPhoneRaw);
-        if (!phoneCheck.valid) {
-          setFieldErr("sellPhone", "Enter a valid 10-digit Indian mobile number starting with 6-9 (e.g. +91 9876543210).");
-          valid = false;
-        }
-      } else if (contactPhoneRaw) {
-        const optionalCheck = validateIndianPhone(contactPhoneRaw);
-        if (optionalCheck.valid) phoneCheck = optionalCheck;
-      }
 
       if (rawUrls.length === 0) {
         setFieldErr("sellImages", "Upload at least 1 photo from Gallery or Camera.");
@@ -6101,8 +5945,7 @@
           const prev = state.productsMap[editId];
           const updates = {
             title, category, subcategory, price, condition, brand, model, description,
-            location: finalCity, allowCalls, maskedPhone: allowCalls ? phoneCheck.masked : "",
-            contactPhone: null,
+            location: finalCity,
             images: rawUrls, latitude: lat, longitude: lng, locationPrecision,
             updatedAt: Date.now()
           };
@@ -6127,7 +5970,7 @@
             sellerName: state.userProfile?.name || "Seller",
             sellerPremium: Boolean(state.userProfile?.premiumSeller),
             title, category, subcategory, price, condition, brand, model, description,
-            images: rawUrls, location: finalCity, allowCalls, maskedPhone: allowCalls ? phoneCheck.masked : "",
+            images: rawUrls, location: finalCity,
             latitude: lat, longitude: lng, locationPrecision,
             status: initialStatus,
             featured: false,
@@ -6137,14 +5980,6 @@
           });
           state.lastSubmitAt = Date.now();
         }
-
-        // Save contact number strictly under privateContacts/{productId} (never inside /products)
-        await set(ref(state.db, `privateContacts/${targetProductId}`), {
-          phone: allowCalls ? phoneCheck.normalized : "",
-          allowCalls,
-          sellerId: state.user.uid,
-          updatedAt: Date.now()
-        });
 
         showToast(
           editId ? "Advertisement updated!" : (state.settings.autoApproveAds ? "Advertisement published live!" : "Ad submitted! Pending admin approval."),
@@ -6185,7 +6020,6 @@
     async function deleteMyAd(productId) {
       if (!state.user) return;
       try {
-        await remove(ref(state.db, `privateContacts/${productId}`)).catch(() => {});
         await remove(ref(state.db, `products/${productId}`));
         showToast("Advertisement deleted.", "info");
         renderProfileView();
@@ -6400,15 +6234,29 @@
         isChat: true,
         bodyHtml: `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border-radius:12px;background:var(--card);border:1px solid var(--border);margin-bottom:10px;flex-shrink:0;">
-            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
               <img class="chat-thumb" style="width:42px;height:42px;" src="${safeImgUrl(chat.productImage)}" onerror="this.src='${FALLBACK_SVG}'" />
               <div style="min-width:0;">
                 <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(chat.productTitle || "Product")}</div>
                 <div style="font-size:12px;color:var(--primary);font-weight:700;">${formatPrice(chat.productPrice || 0)}</div>
               </div>
             </div>
-            <button class="btn btn-outline btn-sm" id="blockChatUserBtn" type="button" style="color:var(--error)">
-              <i class="fa-solid fa-ban"></i> ${state.blockedMap[otherUid] ? "Unblock" : "Block"}
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+              <button class="btn btn-outline btn-sm" id="reportChatUserBtn" type="button" style="color:var(--warning);border-color:var(--border);">
+                <i class="fa-solid fa-flag"></i> Report
+              </button>
+              <button class="btn btn-outline btn-sm" id="blockChatUserBtn" type="button" style="color:var(--error)">
+                <i class="fa-solid fa-ban"></i> ${state.blockedMap[otherUid] ? "Unblock" : "Block"}
+              </button>
+            </div>
+          </div>
+          <div class="chat-safety-tip" id="chatSafetyTip">
+            <div style="display:flex;align-items:flex-start;gap:8px;flex:1;min-width:0;">
+              <i class="fa-solid fa-shield-halved" style="color:var(--primary);margin-top:2px;flex-shrink:0;"></i>
+              <span>Meet in a public place. Never share OTPs, bank or UPI details.</span>
+            </div>
+            <button type="button" class="chat-safety-dismiss" id="dismissChatSafetyBtn" aria-label="Dismiss safety tip">
+              <i class="fa-solid fa-xmark"></i>
             </button>
           </div>
           <div class="chat-messages" id="chatMessagesList">
@@ -6422,6 +6270,17 @@
           </form>
         `,
         onOpen: () => {
+          const dismissSafetyBtn = document.getElementById("dismissChatSafetyBtn");
+          const safetyTipEl = document.getElementById("chatSafetyTip");
+          if (dismissSafetyBtn && safetyTipEl) {
+            dismissSafetyBtn.addEventListener("click", () => safetyTipEl.remove());
+          }
+          const reportUserBtn = document.getElementById("reportChatUserBtn");
+          if (reportUserBtn) {
+            reportUserBtn.addEventListener("click", () => {
+              openReportModal("user", otherUid || chatId, otherName, otherUid);
+            });
+          }
           const msgsBox = document.getElementById("chatMessagesList");
           const msgInpEl = document.getElementById("chatMsgInput");
           if (msgInpEl) {
@@ -6612,7 +6471,7 @@
     }
 
     /* =========================================================
-       15. USER AUTHENTICATION (GOOGLE + PHONE OTP + EMAIL) & PROFILE
+       15. USER AUTHENTICATION (GOOGLE + EMAIL) & PROFILE
        ========================================================= */
     function requireAuth(promptMsg = "") {
       if (!state.firebaseReady) {
@@ -6665,14 +6524,6 @@
           return `This domain (${window.location.hostname || "current origin"}) is not authorized for Google Sign-In. Add it in Firebase Console → Authentication → Settings → Authorized domains.`;
         case "auth/account-exists-with-different-credential":
           return "An account already exists with this email using a different sign-in method (e.g., Email & Password).";
-        case "auth/invalid-phone-number":
-          return "Enter a valid 10-digit Indian mobile number (+91).";
-        case "auth/invalid-verification-code":
-          return "Invalid 6-digit OTP code. Please check and re-enter.";
-        case "auth/code-expired":
-          return "OTP expired. Tap Resend OTP for a new code.";
-        case "auth/captcha-check-failed":
-          return "Security verification failed. Ensure your domain or phone settings are configured in Firebase Console.";
         case "auth/operation-not-supported-in-this-environment":
           return "Browser popup/redirect sign-in is unsupported in a file:// or embedded WebView origin. Use hosted HTTPS in Chrome or native Android Google Sign-In.";
         default:
@@ -6695,23 +6546,9 @@
     const forgotPasswordBtn = document.getElementById("forgotPasswordBtn");
     const toggleAuthPasswordBtn = document.getElementById("toggleAuthPasswordBtn");
     const googleSignInBtn = document.getElementById("googleSignInBtn");
-    const phoneAuthToggleBtn = document.getElementById("phoneAuthToggleBtn");
-    const phoneAuthPanelEl = document.getElementById("phoneAuthPanel");
-    const phoneStepNumberEl = document.getElementById("phoneStepNumber");
-    const phoneStepOtpEl = document.getElementById("phoneStepOtp");
-    const authPhoneInputEl = document.getElementById("authPhoneInput");
-    const sendOtpBtn = document.getElementById("sendOtpBtn");
-    const verifyOtpBtn = document.getElementById("verifyOtpBtn");
-    const resendOtpBtn = document.getElementById("resendOtpBtn");
-    const changePhoneBtn = document.getElementById("changePhoneBtn");
-    const otpBoxInputs = Array.from(document.querySelectorAll("#otpBoxes .otp-box"));
     const authBackBtn = document.getElementById("authBackBtn");
 
     let authMode = "login"; // "login" | "signup"
-    let phoneConfirmationResult = null;
-    let recaptchaVerifierInstance = null;
-    let otpResendTimerId = null;
-    let otpCooldownSec = 0;
 
     function setAuthPageError(msg) {
       if (authPageSuccessEl) {
@@ -6784,65 +6621,6 @@
       if (appShellEl) appShellEl.style.display = "";
       setAuthPageError("");
     }
-
-    function stopOtpResendTimer() {
-      if (otpResendTimerId) {
-        clearInterval(otpResendTimerId);
-        otpResendTimerId = null;
-      }
-    }
-
-    function startOtpResendTimer(seconds = 30) {
-      stopOtpResendTimer();
-      otpCooldownSec = seconds;
-      if (resendOtpBtn) {
-        resendOtpBtn.disabled = true;
-        resendOtpBtn.textContent = `Resend OTP in ${otpCooldownSec}s`;
-      }
-      otpResendTimerId = setInterval(() => {
-        otpCooldownSec -= 1;
-        if (otpCooldownSec <= 0) {
-          stopOtpResendTimer();
-          if (resendOtpBtn) {
-            resendOtpBtn.disabled = false;
-            resendOtpBtn.textContent = "Resend OTP";
-          }
-        } else if (resendOtpBtn) {
-          resendOtpBtn.textContent = `Resend OTP in ${otpCooldownSec}s`;
-        }
-      }, 1000);
-    }
-
-    function resetOtpBoxes() {
-      otpBoxInputs.forEach(b => { b.value = ""; });
-    }
-
-    function getOtpCode() {
-      return otpBoxInputs.map(b => (b.value || "").trim()).join("");
-    }
-
-    otpBoxInputs.forEach((box, idx) => {
-      box.addEventListener("input", () => {
-        const clean = box.value.replace(/\D/g, "");
-        if (clean.length > 1) {
-          clean.split("").slice(0, 6).forEach((ch, offset) => {
-            if (otpBoxInputs[idx + offset]) otpBoxInputs[idx + offset].value = ch;
-          });
-          const nextFocus = otpBoxInputs[Math.min(5, idx + clean.length)];
-          if (nextFocus) nextFocus.focus();
-          return;
-        }
-        box.value = clean;
-        if (clean && idx < otpBoxInputs.length - 1) {
-          otpBoxInputs[idx + 1].focus();
-        }
-      });
-      box.addEventListener("keydown", (e) => {
-        if (e.key === "Backspace" && !box.value && idx > 0) {
-          otpBoxInputs[idx - 1].focus();
-        }
-      });
-    });
 
     if (authTabLoginBtn) authTabLoginBtn.addEventListener("click", () => setAuthMode("login"));
     if (authTabSignupBtn) authTabSignupBtn.addEventListener("click", () => setAuthMode("signup"));
@@ -7158,100 +6936,6 @@
       });
     }
 
-    if (phoneAuthToggleBtn && phoneAuthPanelEl) {
-      phoneAuthToggleBtn.addEventListener("click", () => {
-        setAuthPageError("");
-        phoneAuthPanelEl.classList.toggle("hidden");
-      });
-    }
-
-    if (changePhoneBtn) {
-      changePhoneBtn.addEventListener("click", () => {
-        stopOtpResendTimer();
-        resetOtpBoxes();
-        phoneStepOtpEl.classList.add("hidden");
-        phoneStepNumberEl.classList.remove("hidden");
-      });
-    }
-
-    async function requestPhoneOtp() {
-      setAuthPageError("");
-      if (!state.firebaseReady || !state.auth) {
-        setAuthPageError("Firebase is not initialized yet.");
-        return;
-      }
-      const rawDigits = (authPhoneInputEl ? authPhoneInputEl.value : "").replace(/\D/g, "");
-      const phoneCheck = validateIndianPhone(rawDigits);
-      if (!phoneCheck.valid) {
-        setAuthPageError("Enter a valid 10-digit Indian mobile number starting with 6-9.");
-        return;
-      }
-      const sendTextEl = document.getElementById("sendOtpText");
-      if (sendOtpBtn) sendOtpBtn.disabled = true;
-      if (resendOtpBtn) resendOtpBtn.disabled = true;
-      if (sendTextEl) sendTextEl.textContent = "Sending OTP...";
-
-      try {
-        if (!recaptchaVerifierInstance) {
-          recaptchaVerifierInstance = new window.firebase.auth.RecaptchaVerifier("recaptcha-container", {
-            size: "invisible"
-          });
-        }
-        phoneConfirmationResult = await state.auth.signInWithPhoneNumber(phoneCheck.normalized, recaptchaVerifierInstance);
-        document.getElementById("otpSentToLabel").textContent = `Sent to ${phoneCheck.normalized}`;
-        phoneStepNumberEl.classList.add("hidden");
-        phoneStepOtpEl.classList.remove("hidden");
-        resetOtpBoxes();
-        if (otpBoxInputs[0]) otpBoxInputs[0].focus();
-        startOtpResendTimer(30);
-        setAuthPageSuccess(`OTP sent to ${phoneCheck.normalized}`);
-      } catch (err) {
-        if (recaptchaVerifierInstance && typeof recaptchaVerifierInstance.clear === "function") {
-          try { recaptchaVerifierInstance.clear(); } catch {}
-          recaptchaVerifierInstance = null;
-        }
-        setAuthPageError(formatFirebaseAuthError(err));
-      } finally {
-        if (sendOtpBtn) sendOtpBtn.disabled = false;
-        if (sendTextEl) sendTextEl.textContent = "Send OTP";
-      }
-    }
-
-    if (sendOtpBtn) sendOtpBtn.addEventListener("click", requestPhoneOtp);
-    if (resendOtpBtn) resendOtpBtn.addEventListener("click", requestPhoneOtp);
-
-    if (verifyOtpBtn) {
-      verifyOtpBtn.addEventListener("click", async () => {
-        setAuthPageError("");
-        const code = getOtpCode();
-        if (code.length !== 6) {
-          setAuthPageError("Please enter the complete 6-digit OTP.");
-          return;
-        }
-        if (!phoneConfirmationResult) {
-          setAuthPageError("Please request an OTP first.");
-          return;
-        }
-        const verifyTextEl = document.getElementById("verifyOtpText");
-        verifyOtpBtn.disabled = true;
-        if (verifyTextEl) verifyTextEl.textContent = "Verifying...";
-        try {
-          const cred = await phoneConfirmationResult.confirm(code);
-          if (cred && cred.user) {
-            await syncCurrentUserProfile(cred.user);
-          }
-          stopOtpResendTimer();
-          showToast("Phone verified! Welcome to ReStore.", "success");
-          closeAuthPage();
-        } catch (err) {
-          setAuthPageError(formatFirebaseAuthError(err));
-        } finally {
-          verifyOtpBtn.disabled = false;
-          if (verifyTextEl) verifyTextEl.textContent = "Verify OTP & Continue";
-        }
-      });
-    }
-
     async function submitEmailAuth() {
       setAuthPageError("");
       if (!state.firebaseReady || !state.auth) {
@@ -7286,7 +6970,6 @@
           await set(ref(state.db, `users/${cred.user.uid}`), {
             name: cleanName,
             email,
-            phone: "",
             photoURL: "",
             city: state.selectedCity !== "All Cities" ? state.selectedCity : "Mumbai",
             blocked: false,
@@ -7332,10 +7015,6 @@
               <input class="form-control" id="profName" value="${escapeHtml(p.name || "")}" required />
             </div>
             <div class="form-group">
-              <label class="form-label">Phone Number</label>
-              <input class="form-control" id="profPhone" value="${escapeHtml(p.phone || "")}" />
-            </div>
-            <div class="form-group">
               <label class="form-label">City</label>
               <select class="form-control" id="profCity">
                 ${INITIAL_CITIES.filter(c => c.name !== "All Cities").map(c => `<option value="${escapeHtml(c.name)}" ${p.city === c.name ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}
@@ -7352,13 +7031,12 @@
           document.getElementById("editProfileForm").addEventListener("submit", async (e) => {
             e.preventDefault();
             const name = document.getElementById("profName").value.trim();
-            const phone = document.getElementById("profPhone").value.trim();
             const city = document.getElementById("profCity").value;
             const photoURL = document.getElementById("profPhoto").value.trim();
             if (name.length < 2) { showToast("Name is required.", "error"); return; }
             if (photoURL && !isValidHttpsUrl(photoURL)) { showToast("Profile image must be a valid HTTPS URL.", "error"); return; }
             try {
-              await update(ref(state.db, `users/${state.user.uid}`), { name, phone, city, photoURL });
+              await update(ref(state.db, `users/${state.user.uid}`), { name, city, photoURL });
               showToast("Profile updated!", "success");
               closeModal();
               renderProfileView();
@@ -7390,7 +7068,7 @@
               ${escapeHtml(p.name || state.user.displayName || "ReStore User")}
               ${p.premiumSeller ? `<span class="badge badge-featured"><i class="fa-solid fa-crown"></i> Premium</span>` : ""}
             </div>
-            <div style="font-size:12.5px;opacity:0.9;">${escapeHtml(p.email || p.phone || "")}</div>
+            <div style="font-size:12.5px;opacity:0.9;">${escapeHtml(p.email || "")}</div>
             <div style="font-size:12px;opacity:0.85;margin-top:2px;"><i class="fa-solid fa-location-dot"></i> ${escapeHtml(p.city || state.selectedCity)}</div>
           </div>
           <button class="btn btn-sm" id="openEditProfBtn" style="background:rgba(255,255,255,0.2);color:#fff;" type="button">Edit</button>

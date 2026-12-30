@@ -1660,7 +1660,7 @@
                   <span style="font-size:12px;font-weight:700;color:var(--error);">${escapeHtml(r.reason)}</span>
                 </div>
                 <div style="font-weight:700;">${escapeHtml(r.targetType || "product")}: ${escapeHtml(r.targetTitle || r.targetId)}</div>
-                <div style="font-size:12.5px;color:var(--text-secondary);">${escapeHtml(r.details || "No extra details")} · Reported by ${escapeHtml(r.reporterName || r.reporterId)}</div>
+                <div style="font-size:12.5px;color:var(--text-secondary);">${escapeHtml(r.details || "No extra details")} · Reported by ${escapeHtml(r.reporterName || r.reporterId)}${r.chatId ? ` · Chat ID: ${escapeHtml(r.chatId)}` : ""}${r.reportedUserId ? ` · Reported UID: ${escapeHtml(r.reportedUserId)}` : ""}</div>
               </div>
               <div class="item-actions">
                 ${r.targetType === "product" && r.targetId ? `<button class="btn btn-danger btn-sm rep-rej-prod" data-pid="${escapeHtml(r.targetId)}" data-rid="${escapeHtml(r.id)}" type="button">Reject Ad</button>` : ""}

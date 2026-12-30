@@ -520,11 +520,20 @@ class MainActivity : ComponentActivity() {
     val type = e.type
     val detail = (e.errorMessage?.toString() ?: e.message ?: "").trim()
     val causeText = e.cause?.let { "${it::class.java.simpleName}: ${it.message}" } ?: "none"
+    val combined = "${detail.lowercase()} ${causeText.lowercase()}"
+    if (combined.contains("timeout") || combined.contains("timed out") || combined.contains("deadline") || combined.contains("15:")) {
+      return "ANDROID_GOOGLE_TIMEOUT" to
+        "Google Sign-In timed out [$exClass | errorMessage=${detail.ifEmpty { "(empty)" }}]"
+    }
+    if (combined.contains("network") || combined.contains("unable to resolve") || combined.contains("unreachable") || combined.contains("no internet") || combined.contains("connection") || combined.contains("7:")) {
+      return "ANDROID_GOOGLE_NETWORK_ERROR" to
+        "Network error during Google Sign-In [$exClass | errorMessage=${detail.ifEmpty { "(empty)" }}]"
+    }
     return when (e) {
       is GetCredentialCancellationException -> {
         if (isGenuineUserCancellation(e)) {
           "ANDROID_CREDENTIAL_CANCELLATION" to
-            "Native Credential Manager cancelled [$exClass | type=$type | errorMessage=${detail.ifEmpty { "(empty)" }} | cause=$causeText]. If you selected an account and did not press Back, Play Services cancelled internally."
+            "Google Sign-In was cancelled [$exClass | errorMessage=${detail.ifEmpty { "(empty)" }}]"
         } else {
           "ANDROID_GOOGLE_PLAY_SERVICES_ERROR" to
             "Play Services Google Sign-In error [$exClass | type=$type | errorMessage=${detail.ifEmpty { "(empty)" }} | cause=$causeText]"
@@ -764,8 +773,10 @@ class MainActivity : ComponentActivity() {
                 "${primaryErr::class.java.simpleName} | type=${primaryErr.type} | msg=$primaryDetail | cause=$primaryCause"
               diag.put("primaryFlowError", primarySummary)
 
-              val shouldFallback = !fallbackAttempted && (
-                isUserCanceledType ||
+              val isGenuineCancel =
+                primaryErr is GetCredentialCancellationException && isGenuineUserCancellation(primaryErr)
+              val shouldFallback = !fallbackAttempted && !isGenuineCancel && (
+                primaryErr is GetCredentialCancellationException ||
                   primaryErr is NoCredentialException ||
                   primaryErr is GetCredentialInterruptedException ||
                   primaryErr is GetCredentialCustomException ||
@@ -1129,10 +1140,17 @@ class MainActivity : ComponentActivity() {
                       if (!launched) {
                         val coords = url.removePrefix("geo:").substringBefore("?").trim()
                         if (coords.isNotEmpty()) {
-                          val webUrl = "https://www.google.com/maps/search/?api=1&query=${Uri.encode(coords)}"
+                          val webUrl = "https://www.google.com/maps/dir/?api=1&destination=${Uri.encode(coords)}"
                           try {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(webUrl)))
-                          } catch (_: Exception) {}
+                          } catch (_: Exception) {
+                            view?.post {
+                              view.evaluateJavascript(
+                                "window.showToast && window.showToast('Unable to open Maps navigation on this device.', 'error');",
+                                null
+                              )
+                            }
+                          }
                         }
                       }
                       return true
@@ -1146,7 +1164,14 @@ class MainActivity : ComponentActivity() {
                     ) {
                       try {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                      } catch (_: Exception) {}
+                      } catch (_: Exception) {
+                        view?.post {
+                          view.evaluateJavascript(
+                            "window.showToast && window.showToast('Unable to open external navigation app.', 'error');",
+                            null
+                          )
+                        }
+                      }
                       return true
                     }
                     return false

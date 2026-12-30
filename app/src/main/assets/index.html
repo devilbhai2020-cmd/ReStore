@@ -1966,6 +1966,60 @@
       color: var(--text-secondary);
       flex-shrink: 0;
     }
+    .chat-blocked-banner {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: rgba(231, 76, 60, 0.1);
+      border: 1px solid rgba(231, 76, 60, 0.28);
+      color: var(--error);
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .chat-blocked-banner.hidden {
+      display: none !important;
+    }
+    .star-rating-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: 10px 0 6px;
+    }
+    .star-pick-btn {
+      min-width: 48px;
+      min-height: 48px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--card);
+      color: #CBD5E1;
+      font-size: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    }
+    .star-pick-btn.active {
+      color: #F59E0B;
+      border-color: rgba(245, 158, 11, 0.55);
+      background: rgba(245, 158, 11, 0.1);
+    }
+    .star-pick-btn:active {
+      transform: scale(0.95);
+    }
+    .star-rating-caption {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      min-height: 20px;
+      margin-bottom: 8px;
+    }
 
     /* Toast */
     .toast-stack {
@@ -3220,8 +3274,13 @@
     const actionPageFooterEl = document.getElementById("actionPageFooter");
     const actionPageFooterInnerEl = document.getElementById("actionPageFooterInner");
     let actionPagePushedHistory = false;
+    let actionPageReturnHandler = null;
 
-    function closeActionPage(fromPopState = false) {
+    function closeActionPage(fromPopState = false, skipReturn = false) {
+      const returnFn = !skipReturn && typeof actionPageReturnHandler === "function" ? actionPageReturnHandler : null;
+      actionPageReturnHandler = null;
+      state.activeChatContext = null;
+
       if (actionFullPageEl) {
         actionFullPageEl.classList.remove("open", "has-footer", "is-chat");
         actionFullPageEl.setAttribute("aria-hidden", "true");
@@ -3240,6 +3299,14 @@
         try { state.activeChatListener(); } catch {}
         state.activeChatListener = null;
       }
+      if (returnFn) {
+        try {
+          returnFn();
+        } catch (err) {
+          console.error("actionPageReturnHandler error:", err);
+        }
+        return;
+      }
       if (!fromPopState && actionPagePushedHistory) {
         actionPagePushedHistory = false;
         try {
@@ -3252,13 +3319,15 @@
       }
     }
 
-    function openActionPage({ title, bodyHtml, footerHtml = "", isChat = false, onOpen = null }) {
+    function openActionPage({ title, bodyHtml, footerHtml = "", isChat = false, onOpen = null, onReturn = null }) {
       if (!actionFullPageEl || !actionPageTitleEl || !actionPageBodyEl || !actionPageFooterEl || !actionPageFooterInnerEl) {
         showToast("Action page container is missing in DOM (#actionFullPage).", "error");
         return false;
       }
       try {
         closeModal();
+        state.activeChatContext = null;
+        actionPageReturnHandler = typeof onReturn === "function" ? onReturn : null;
         if (state.activeChatListener) {
           try { state.activeChatListener(); } catch {}
           state.activeChatListener = null;
@@ -3291,7 +3360,7 @@
         return true;
       } catch (err) {
         console.error("openActionPage error:", err);
-        closeActionPage();
+        closeActionPage(false, true);
         showToast("Page error: " + (err && err.message ? err.message : String(err || "Unknown error")), "error");
         return false;
       }
@@ -3660,7 +3729,8 @@
               return;
             }
             const profilePatches = {};
-            if (user.displayName && !state.userProfile.name) profilePatches.name = user.displayName;
+            const preferredName = user.displayName || state.pendingSignupName || "";
+            if (preferredName && !state.userProfile.name) profilePatches.name = preferredName;
             if (user.email && !state.userProfile.email) profilePatches.email = user.email;
             if (user.photoURL && !state.userProfile.photoURL) profilePatches.photoURL = user.photoURL;
             if (Object.keys(profilePatches).length > 0) {
@@ -3669,7 +3739,7 @@
             }
           } else {
             const newProfile = {
-              name: user.displayName || (user.email ? user.email.split("@")[0] : "ReStore User"),
+              name: user.displayName || state.pendingSignupName || (user.email ? user.email.split("@")[0] : "ReStore User"),
               email: user.email || "",
               photoURL: user.photoURL || "",
               city: state.selectedCity !== "All Cities" ? state.selectedCity : "Mumbai",
@@ -3837,6 +3907,12 @@
       // Blocked users list
       subscribeRTDB(ref(state.db, `userBlocks/${uid}`), (snap) => {
         state.blockedMap = snap.val() || {};
+        if (typeof syncActiveChatBlockUI === "function") {
+          syncActiveChatBlockUI();
+        }
+        if (state.activeNav === "notifications" && state.inboxTab === "chats") {
+          renderNotificationsView();
+        }
       }, (err) => handleRtdbListenerError(`userBlocks/${uid}`, err), "user", "userBlocks");
 
       // Participant-aware chats via userChats/{uid} (never reads /chats root)
@@ -4866,14 +4942,6 @@
           : null;
         const detailDistText = formatDistanceLabel(detailDist, true);
 
-        const contactBoxHtml = `
-          <div class="private-contact-card">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <i class="fa-solid fa-comments" style="color:var(--primary);font-size:16px;"></i>
-              <div style="font-size:13px;font-weight:600;color:var(--text);">Chat with the seller here. Your phone number stays private.</div>
-            </div>
-          </div>`;
-
         detailPageBodyEl.innerHTML = `
           <div class="detail-gallery">
             <img id="detailMainImg" src="${escapeHtml(imgs[0])}" alt="${escapeHtml(p.title || "Product")}" onerror="this.src='${FALLBACK_SVG}'" />
@@ -4934,9 +5002,6 @@
                 </div>
               </div>
               <div class="detail-map-actions">
-                <button class="btn btn-outline btn-sm" id="openGoogleMapsBtn" type="button">
-                  <i class="fa-solid fa-map-pin" style="color:var(--primary)"></i> Open in Google Maps
-                </button>
                 <button class="btn btn-primary btn-sm" id="getDirectionsBtn" type="button">
                   <i class="fa-solid fa-diamond-turn-right"></i> Get Directions
                 </button>
@@ -4970,8 +5035,6 @@
             </div>
           </div>
 
-          ${contactBoxHtml}
-
           <!-- Quick Utility Buttons -->
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
             <button class="btn btn-outline btn-sm" id="detailShareBtn" type="button"><i class="fa-solid fa-share-nodes"></i> Share</button>
@@ -4999,7 +5062,7 @@
           if (mapEl) {
             if (typeof window.L === "undefined") {
               if (fallbackEl && fallbackTextEl) {
-                fallbackTextEl.textContent = "Map preview unavailable offline. Use the Google Maps buttons below.";
+                fallbackTextEl.textContent = "Map preview unavailable offline. Use Get Directions below.";
                 fallbackEl.classList.remove("hidden");
               }
             } else {
@@ -5020,7 +5083,7 @@
                 tiles.on("tileerror", () => {
                   tileErrors++;
                   if (tileLoads === 0 && tileErrors >= 2 && fallbackEl && fallbackTextEl) {
-                    fallbackTextEl.textContent = "Map tiles could not load (you may be offline). Use the buttons below.";
+                    fallbackTextEl.textContent = "Map tiles could not load (you may be offline). Use Get Directions below.";
                     fallbackEl.classList.remove("hidden");
                   }
                 });
@@ -5065,20 +5128,6 @@
                 }
               }
             }
-          }
-
-          const openMapsBtn = document.getElementById("openGoogleMapsBtn");
-          if (openMapsBtn) {
-            openMapsBtn.addEventListener("click", () => {
-              const gmapsWebUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapLat + "," + mapLng)}`;
-              const isAndroidEnv = Boolean(window.AndroidBridge) || /Android/i.test(navigator.userAgent || "");
-              if (isAndroidEnv) {
-                const label = isApprox ? `${p.location || "Listing"} area` : (p.location || "Seller Location");
-                window.location.href = `geo:${mapLat},${mapLng}?q=${encodeURIComponent(`${mapLat},${mapLng}(${label})`)}`;
-              } else {
-                window.open(gmapsWebUrl, "_blank", "noopener");
-              }
-            });
           }
 
           const getDirBtn = document.getElementById("getDirectionsBtn");
@@ -5190,17 +5239,7 @@
                 if (viewsEl) viewsEl.textContent = String(displayViews);
               }
               if (p.sellerId) {
-                const rSnap = await get(ref(state.db, `reviews/${p.sellerId}`)).catch(() => null);
-                if (rSnap && rSnap.exists()) {
-                  const reviews = Object.values(rSnap.val());
-                  const avgRating = reviews.length
-                    ? (reviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / reviews.length).toFixed(1)
-                    : "New";
-                  const ratingEl = document.getElementById("detailSellerRating");
-                  if (ratingEl) {
-                    ratingEl.innerHTML = `<i class="fa-solid fa-star" style="color:var(--warning)"></i> ${escapeHtml(avgRating)} (${reviews.length} reviews)`;
-                  }
-                }
+                await refreshSellerRatingSummary(p.sellerId);
               }
             } catch {}
           })();
@@ -5218,6 +5257,25 @@
         detailPageFooterEl.classList.add("hidden");
         document.getElementById("detailErrCloseBtn").addEventListener("click", closeProductDetail);
       }
+    }
+
+    async function refreshSellerRatingSummary(sellerId) {
+      if (!sellerId || !state.db) return;
+      try {
+        const rSnap = await get(ref(state.db, `reviews/${sellerId}`)).catch(() => null);
+        const ratingEl = document.getElementById("detailSellerRating");
+        if (!ratingEl) return;
+        if (rSnap && rSnap.exists()) {
+          const reviews = Object.values(rSnap.val() || {}).filter(r => r && Number(r.rating) >= 1);
+          if (reviews.length > 0) {
+            const avgRating = (reviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / reviews.length).toFixed(1);
+            const countLabel = reviews.length === 1 ? "1 review" : `${reviews.length} reviews`;
+            ratingEl.innerHTML = `<i class="fa-solid fa-star" style="color:var(--warning)"></i> ${escapeHtml(avgRating)} (${countLabel})`;
+            return;
+          }
+        }
+        ratingEl.innerHTML = `<i class="fa-solid fa-star" style="color:var(--warning)"></i> New Seller`;
+      } catch {}
     }
 
     async function shareProduct(p) {
@@ -5354,99 +5412,332 @@
       }
     }
 
+    function getReportedStorageKey(uid) {
+      return `restore_reported_targets_${uid || "anon"}`;
+    }
+
+    function hasAlreadyReportedTarget(uid, targetType, targetId) {
+      if (!uid || !targetId) return false;
+      const key = `${targetType}:${targetId}`;
+      try {
+        const raw = localStorage.getItem(getReportedStorageKey(uid));
+        if (!raw) return false;
+        const map = JSON.parse(raw);
+        return Boolean(map && map[key]);
+      } catch {
+        return false;
+      }
+    }
+
+    function markTargetReported(uid, targetType, targetId) {
+      if (!uid || !targetId) return;
+      const key = `${targetType}:${targetId}`;
+      try {
+        const raw = localStorage.getItem(getReportedStorageKey(uid));
+        const map = raw ? JSON.parse(raw) : {};
+        map[key] = Date.now();
+        localStorage.setItem(getReportedStorageKey(uid), JSON.stringify(map));
+      } catch {}
+    }
+
     function openReviewModal(sellerId, sellerName, productId) {
-      if (!requireAuth()) return;
-      openModal({
-        title: `Rate ${sellerName}`,
+      if (!requireAuth("Please login to rate this seller.")) return;
+      if (!sellerId || state.user.uid === sellerId) {
+        showToast("You cannot rate your own seller account.", "warning");
+        return;
+      }
+
+      const RATING_LABELS = {
+        1: "1 / 5 · Poor",
+        2: "2 / 5 · Fair",
+        3: "3 / 5 · Average",
+        4: "4 / 5 · Good",
+        5: "5 / 5 · Excellent"
+      };
+
+      let selectedRating = 0;
+      let isSubmittingReview = false;
+      let alreadyReviewed = false;
+
+      openActionPage({
+        title: `Rate ${sellerName || "Seller"}`,
         bodyHtml: `
-          <div class="form-group">
-            <label class="form-label">Rating (1 to 5 Stars)</label>
-            <select class="form-control" id="reviewRating">
-              <option value="5">★★★★★ (5 - Excellent)</option>
-              <option value="4">★★★★☆ (4 - Good)</option>
-              <option value="3">★★★☆☆ (3 - Average)</option>
-              <option value="2">★★☆☆☆ (2 - Poor)</option>
-              <option value="1">★☆☆☆☆ (1 - Bad)</option>
-            </select>
+          <div class="form-card" style="padding:14px;">
+            <div style="font-size:13px;color:var(--text-secondary);margin-bottom:6px;">How was your experience dealing with <strong>${escapeHtml(sellerName || "this seller")}</strong>?</div>
+            <div class="star-rating-row" id="reviewStarPicker" role="radiogroup" aria-label="Seller rating">
+              ${[1, 2, 3, 4, 5].map(star => `
+                <button class="star-pick-btn" type="button" data-star="${star}" id="reviewStarBtn${star}" aria-label="Rate ${star} star${star > 1 ? "s" : ""}">
+                  <i class="fa-regular fa-star"></i>
+                </button>
+              `).join("")}
+            </div>
+            <div class="star-rating-caption" id="reviewStarCaption">Tap a star to select your rating</div>
+            <div id="reviewExistingNotice" class="hidden" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--primary-soft);color:var(--primary-dark);font-size:12.5px;font-weight:600;text-align:center;"></div>
           </div>
-          <div class="form-group">
-            <label class="form-label">Review Comment</label>
-            <textarea class="form-control" id="reviewComment" maxlength="400" placeholder="Share your experience with this seller..."></textarea>
+          <div class="form-card" style="padding:14px;">
+            <div class="form-group" style="margin-bottom:4px;">
+              <label class="form-label" for="reviewComment">Review Comment (Optional)</label>
+              <textarea class="form-control" id="reviewComment" maxlength="400" rows="4" placeholder="Share helpful feedback about response time, item condition, or pickup..."></textarea>
+            </div>
+            <div id="reviewErrorBanner" class="auth-page-error" role="alert" style="margin-top:10px;margin-bottom:0;"></div>
           </div>
         `,
-        footerHtml: `<button class="btn btn-primary btn-block" id="submitReviewBtn" type="button">Submit Review</button>`,
+        footerHtml: `<button class="btn btn-primary btn-block" id="submitReviewBtn" type="button" style="min-height:48px;"><i class="fa-solid fa-star"></i> Submit Rating</button>`,
         onOpen: () => {
-          document.getElementById("submitReviewBtn").addEventListener("click", async () => {
-            const rating = Number(document.getElementById("reviewRating").value);
-            const comment = document.getElementById("reviewComment").value.trim();
-            if (!comment) {
-              showToast("Please write a short review comment.", "error");
-              return;
+          const starBtns = Array.from(actionPageBodyEl.querySelectorAll(".star-pick-btn"));
+          const captionEl = document.getElementById("reviewStarCaption");
+          const commentEl = document.getElementById("reviewComment");
+          const existingNoticeEl = document.getElementById("reviewExistingNotice");
+          const errorEl = document.getElementById("reviewErrorBanner");
+          const submitBtn = document.getElementById("submitReviewBtn");
+
+          const renderStars = (val) => {
+            selectedRating = Number(val) || 0;
+            starBtns.forEach(btn => {
+              const starVal = Number(btn.dataset.star);
+              const isOn = starVal <= selectedRating;
+              btn.classList.toggle("active", isOn);
+              const icon = btn.querySelector("i");
+              if (icon) icon.className = isOn ? "fa-solid fa-star" : "fa-regular fa-star";
+            });
+            if (captionEl) {
+              captionEl.textContent = RATING_LABELS[selectedRating] || "Tap a star to select your rating";
             }
-            try {
-              await set(ref(state.db, `reviews/${sellerId}/${state.user.uid}`), {
-                reviewerId: state.user.uid,
-                reviewerName: state.userProfile?.name || "Buyer",
-                productId,
-                rating,
-                comment,
-                createdAt: Date.now()
-              });
-              showToast("Review submitted!", "success");
-              closeModal();
-            } catch (err) {
-              showToast("Failed to save review: " + err.message, "error");
+          };
+
+          const setReviewError = (msg) => {
+            if (!errorEl) return;
+            if (!msg) {
+              errorEl.textContent = "";
+              errorEl.classList.remove("visible");
+            } else {
+              errorEl.textContent = msg;
+              errorEl.classList.add("visible");
             }
+          };
+
+          starBtns.forEach(btn => {
+            btn.addEventListener("click", () => {
+              setReviewError("");
+              renderStars(Number(btn.dataset.star));
+            });
           });
+
+          // Hydrate any previous review from this user to prevent accidental duplicate reviews
+          if (state.db && state.user) {
+            get(ref(state.db, `reviews/${sellerId}/${state.user.uid}`)).then((snap) => {
+              if (!actionFullPageEl.classList.contains("open")) return;
+              if (snap && snap.exists()) {
+                const prev = snap.val() || {};
+                alreadyReviewed = true;
+                if (Number(prev.rating) >= 1 && Number(prev.rating) <= 5) {
+                  renderStars(Number(prev.rating));
+                }
+                if (prev.comment && commentEl && !commentEl.value) {
+                  commentEl.value = String(prev.comment);
+                }
+                if (existingNoticeEl) {
+                  existingNoticeEl.textContent = `You previously rated this seller ${prev.rating}/5. Submit below only if you want to update your rating.`;
+                  existingNoticeEl.classList.remove("hidden");
+                }
+                if (submitBtn) {
+                  submitBtn.innerHTML = `<i class="fa-solid fa-star"></i> Update Rating`;
+                }
+              }
+            }).catch(() => {});
+          }
+
+          if (submitBtn) {
+            submitBtn.addEventListener("click", async () => {
+              if (isSubmittingReview) return;
+              setReviewError("");
+
+              if (typeof navigator !== "undefined" && navigator.onLine === false) {
+                setReviewError("You appear to be offline. Connect to the internet to submit your rating.");
+                return;
+              }
+              if (!selectedRating || selectedRating < 1 || selectedRating > 5) {
+                setReviewError("Please select a rating between 1 and 5 stars.");
+                showToast("Tap 1 to 5 stars first.", "warning");
+                return;
+              }
+              const comment = (commentEl ? commentEl.value : "").trim();
+              if (!state.db || !state.user) {
+                setReviewError("Please sign in again before submitting.");
+                return;
+              }
+
+              isSubmittingReview = true;
+              submitBtn.disabled = true;
+              submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Saving Rating...`;
+
+              try {
+                const reviewRef = ref(state.db, `reviews/${sellerId}/${state.user.uid}`);
+                await set(reviewRef, {
+                  reviewerId: state.user.uid,
+                  reviewerName: state.userProfile?.name || state.user.displayName || "Buyer",
+                  productId: productId || "",
+                  rating: selectedRating,
+                  comment,
+                  createdAt: Date.now()
+                });
+                await refreshSellerRatingSummary(sellerId);
+                showToast(alreadyReviewed ? "Seller rating updated!" : "Seller rating submitted!", "success");
+                closeActionPage();
+              } catch (err) {
+                const msg = err && err.message ? err.message : "Could not save rating.";
+                setReviewError("Failed to save rating: " + msg);
+                showToast("Failed to save rating: " + msg, "error");
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = `<i class="fa-solid fa-star"></i> ${alreadyReviewed ? "Update Rating" : "Submit Rating"}`;
+              } finally {
+                isSubmittingReview = false;
+              }
+            });
+          }
         }
       });
     }
 
-    function openReportModal(targetType, targetId, targetLabel, reportedUserId = "") {
-      if (!requireAuth()) return;
-      openModal({
-        title: targetType === "product" ? "Report Listing" : "Report User",
+    function openReportModal(targetType, targetId, targetLabel, reportedUserId = "", extraOpts = {}) {
+      if (!requireAuth("Please login to submit a report.")) return;
+      const opts = (typeof targetType === "object" && targetType !== null)
+        ? targetType
+        : { targetType, targetId, targetLabel, reportedUserId, ...(extraOpts || {}) };
+
+      const cleanType = opts.targetType === "user" ? "user" : "product";
+      const cleanId = String(opts.targetId || "").trim();
+      const cleanLabel = String(opts.targetLabel || (cleanType === "user" ? "Seller" : "Listing")).trim();
+      const cleanReportedUid = String(opts.reportedUserId || "").trim();
+      const cleanChatId = String(opts.chatId || "").trim();
+      const onReturn = typeof opts.onReturn === "function" ? opts.onReturn : null;
+
+      if (!cleanId) {
+        showToast("Unable to identify item to report.", "error");
+        return;
+      }
+      if (cleanReportedUid && state.user.uid === cleanReportedUid) {
+        showToast("You cannot report your own account or listing.", "warning");
+        return;
+      }
+      if (hasAlreadyReportedTarget(state.user.uid, cleanType, cleanId)) {
+        showToast("You have already submitted a report for this item.", "info");
+        return;
+      }
+
+      const reasons = cleanType === "user"
+        ? [
+            "Scam or Fraudulent Behavior",
+            "Abusive or Harassing Messages",
+            "Asking for OTP / Bank / UPI Info",
+            "Fake Profile or Impersonation",
+            "Spam Messages"
+          ]
+        : [
+            "Spam or Duplicate",
+            "Scam or Fraudulent",
+            "Prohibited Item",
+            "Wrong Category or Price",
+            "Misleading Photos or Details"
+          ];
+
+      let isSubmittingReport = false;
+
+      openActionPage({
+        title: cleanType === "product" ? "Report Listing" : "Report Seller",
+        onReturn,
         bodyHtml: `
-          <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">Reporting: <strong>${escapeHtml(targetLabel)}</strong></p>
-          <div class="form-group">
-            <label class="form-label">Reason *</label>
-            <select class="form-control" id="reportReason">
-              <option value="Spam or Duplicate">Spam or Duplicate</option>
-              <option value="Scam or Fraudulent">Scam or Fraudulent</option>
-              <option value="Prohibited Item">Prohibited Item</option>
-              <option value="Wrong Category or Price">Wrong Category or Price</option>
-              <option value="Abusive Behavior">Abusive Behavior</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Additional Details</label>
-            <textarea class="form-control" id="reportDetails" maxlength="500" placeholder="Describe the issue..."></textarea>
+          <div class="form-card" style="padding:14px;">
+            <p style="font-size:13.5px;color:var(--text-secondary);margin-bottom:12px;">
+              Reporting ${cleanType === "product" ? "listing" : "user"}: <strong style="color:var(--text);">${escapeHtml(cleanLabel)}</strong>
+            </p>
+            <div class="form-group">
+              <label class="form-label" for="reportReason">Reason *</label>
+              <select class="form-control" id="reportReason">
+                ${reasons.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("")}
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:4px;">
+              <label class="form-label" for="reportDetails">Additional Details (Optional)</label>
+              <textarea class="form-control" id="reportDetails" maxlength="500" rows="4" placeholder="Describe what happened so our moderation team can investigate..."></textarea>
+            </div>
+            <div id="reportErrorBanner" class="auth-page-error" role="alert" style="margin-top:10px;margin-bottom:0;"></div>
           </div>
         `,
-        footerHtml: `<button class="btn btn-danger btn-block" id="submitReportBtn" type="button">Submit Report</button>`,
+        footerHtml: `<button class="btn btn-danger btn-block" id="submitReportBtn" type="button" style="min-height:48px;"><i class="fa-solid fa-flag"></i> Submit Report</button>`,
         onOpen: () => {
-          document.getElementById("submitReportBtn").addEventListener("click", async () => {
-            const reason = document.getElementById("reportReason").value;
-            const details = document.getElementById("reportDetails").value.trim();
-            try {
-              await push(ref(state.db, "reports"), {
-                targetType,
-                targetId,
-                targetTitle: targetLabel,
-                reportedUserId,
-                reporterId: state.user.uid,
-                reporterName: state.userProfile?.name || "User",
-                reason,
-                details,
-                status: "open",
-                createdAt: Date.now()
-              });
-              showToast("Report submitted for admin review.", "success");
-              closeModal();
-            } catch (err) {
-              showToast("Could not submit report: " + err.message, "error");
+          const reasonEl = document.getElementById("reportReason");
+          const detailsEl = document.getElementById("reportDetails");
+          const errorEl = document.getElementById("reportErrorBanner");
+          const submitBtn = document.getElementById("submitReportBtn");
+
+          const setReportError = (msg) => {
+            if (!errorEl) return;
+            if (!msg) {
+              errorEl.textContent = "";
+              errorEl.classList.remove("visible");
+            } else {
+              errorEl.textContent = msg;
+              errorEl.classList.add("visible");
             }
-          });
+          };
+
+          if (submitBtn) {
+            submitBtn.addEventListener("click", async () => {
+              if (isSubmittingReport) return;
+              setReportError("");
+
+              if (typeof navigator !== "undefined" && navigator.onLine === false) {
+                setReportError("You appear to be offline. Connect to the internet to submit your report.");
+                return;
+              }
+              if (hasAlreadyReportedTarget(state.user.uid, cleanType, cleanId)) {
+                showToast("You have already reported this item.", "info");
+                closeActionPage();
+                return;
+              }
+              const reason = reasonEl ? String(reasonEl.value || "").trim() : "";
+              const details = detailsEl ? String(detailsEl.value || "").trim() : "";
+              if (!reason) {
+                setReportError("Please select a report reason.");
+                return;
+              }
+
+              isSubmittingReport = true;
+              submitBtn.disabled = true;
+              submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Submitting Report...`;
+
+              try {
+                const payload = {
+                  targetType: cleanType,
+                  targetId: cleanId,
+                  targetTitle: cleanLabel,
+                  reportedUserId: cleanReportedUid,
+                  reporterId: state.user.uid,
+                  reporterName: state.userProfile?.name || state.user.displayName || "User",
+                  reason,
+                  details,
+                  status: "open",
+                  createdAt: Date.now()
+                };
+                if (cleanChatId) {
+                  payload.chatId = cleanChatId;
+                }
+                await push(ref(state.db, "reports"), payload);
+                markTargetReported(state.user.uid, cleanType, cleanId);
+                showToast("Report submitted for admin review.", "success");
+                closeActionPage();
+              } catch (err) {
+                const msg = err && err.message ? err.message : "Could not submit report.";
+                setReportError("Failed to submit report: " + msg);
+                showToast("Could not submit report: " + msg, "error");
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = `<i class="fa-solid fa-flag"></i> Submit Report`;
+              } finally {
+                isSubmittingReport = false;
+              }
+            });
+          }
         }
       });
     }
@@ -6041,10 +6332,6 @@
         showToast("You cannot chat on your own listing.", "warning");
         return false;
       }
-      if (state.blockedMap && state.blockedMap[product.sellerId]) {
-        showToast("You have blocked this user. Unblock them to message.", "warning");
-        return false;
-      }
 
       const ids = [state.user.uid, product.sellerId].sort();
       const chatId = `${product.id}_${ids[0]}_${ids[1]}`;
@@ -6131,11 +6418,19 @@
           set(ref(state.db, `userChats/${product.sellerId}/${chatId}`), true)
         ]);
 
+        const sellerBlockedByMe = Boolean(state.blockedMap && state.blockedMap[product.sellerId]);
+        let didSendOffer = false;
+
         if (initialMessage) {
-          await sendMessageToChat(chatId, product.sellerId, initialMessage, product.title, msgMeta);
+          if (sellerBlockedByMe) {
+            showToast("You blocked this seller. Unblock them inside this chat to send messages or offers.", "warning");
+          } else {
+            await sendMessageToChat(chatId, product.sellerId, initialMessage, product.title, msgMeta);
+            didSendOffer = true;
+          }
         }
 
-        if (msgMeta && msgMeta.type === "offer" && Number.isFinite(Number(msgMeta.offerAmount)) && Number(msgMeta.offerAmount) > 0) {
+        if (didSendOffer && msgMeta && msgMeta.type === "offer" && Number.isFinite(Number(msgMeta.offerAmount)) && Number(msgMeta.offerAmount) > 0) {
           const offerRef = push(ref(state.db, `offers/${chatId}`));
           await set(offerRef, {
             productId: product.id,
@@ -6153,9 +6448,9 @@
         }
 
         await openChatThreadModal(chatId);
-        return true;
+        return didSendOffer || !initialMessage;
       } catch (err) {
-        closeActionPage();
+        closeActionPage(false, true);
         showToast("Unable to start chat: " + (err && err.message ? err.message : "Permission denied"), "error");
         return false;
       }
@@ -6202,6 +6497,36 @@
         "";
     }
 
+    function syncActiveChatBlockUI() {
+      const ctx = state.activeChatContext;
+      if (!ctx || !actionFullPageEl || !actionFullPageEl.classList.contains("open") || !actionFullPageEl.classList.contains("is-chat")) {
+        return;
+      }
+      const isBlocked = Boolean(ctx.otherUid && state.blockedMap && state.blockedMap[ctx.otherUid]);
+      const blockBtn = document.getElementById("blockChatUserBtn");
+      const bannerEl = document.getElementById("chatBlockedBanner");
+      const msgInp = document.getElementById("chatMsgInput");
+      const sendBtn = document.getElementById("chatSendBtn");
+
+      if (blockBtn) {
+        blockBtn.innerHTML = isBlocked
+          ? `<i class="fa-solid fa-unlock"></i> Unblock`
+          : `<i class="fa-solid fa-ban"></i> Block`;
+        blockBtn.style.color = isBlocked ? "var(--primary)" : "var(--error)";
+        blockBtn.style.borderColor = isBlocked ? "var(--primary)" : "var(--border)";
+      }
+      if (bannerEl) {
+        bannerEl.classList.toggle("hidden", !isBlocked);
+      }
+      if (msgInp) {
+        msgInp.disabled = isBlocked;
+        msgInp.placeholder = isBlocked ? "Seller blocked. Tap Unblock above to reply." : "Type a message...";
+      }
+      if (sendBtn) {
+        sendBtn.disabled = isBlocked;
+      }
+    }
+
     async function openChatThreadModal(chatId) {
       if (!requireAuth()) return;
       let chat = state.chatsMap && state.chatsMap[chatId] ? state.chatsMap[chatId] : null;
@@ -6213,21 +6538,38 @@
         }
       } catch (err) {
         if (!chat) {
-          closeActionPage();
+          closeActionPage(false, true);
           showToast("Unable to load chat: " + (err && err.message ? err.message : "Permission denied"), "error");
           return;
         }
       }
       if (!chat) {
-        closeActionPage();
+        closeActionPage(false, true);
         showToast("Conversation not found.", "error");
         return;
       }
       const otherUid = getOtherParticipantUid(chat, state.user.uid);
       const otherName = (chat.participantNames && chat.participantNames[otherUid]) || "User";
 
+      // Ensure live RTDB block status is synchronized immediately even right after login
+      if (otherUid && state.db) {
+        try {
+          const blkSnap = await get(ref(state.db, `userBlocks/${state.user.uid}/${otherUid}`));
+          if (!state.blockedMap) state.blockedMap = {};
+          if (blkSnap && blkSnap.exists() && blkSnap.val() === true) {
+            state.blockedMap[otherUid] = true;
+          } else {
+            delete state.blockedMap[otherUid];
+          }
+        } catch {}
+      }
+
       // Reset unread count
       update(ref(state.db, `chats/${chatId}/unread`), { [state.user.uid]: 0 }).catch(() => {});
+
+      const initialBlocked = Boolean(otherUid && state.blockedMap && state.blockedMap[otherUid]);
+      let isTogglingBlock = false;
+      let isSendingMsg = false;
 
       openActionPage({
         title: `${otherName}`,
@@ -6245,10 +6587,14 @@
               <button class="btn btn-outline btn-sm" id="reportChatUserBtn" type="button" style="color:var(--warning);border-color:var(--border);">
                 <i class="fa-solid fa-flag"></i> Report
               </button>
-              <button class="btn btn-outline btn-sm" id="blockChatUserBtn" type="button" style="color:var(--error)">
-                <i class="fa-solid fa-ban"></i> ${state.blockedMap[otherUid] ? "Unblock" : "Block"}
+              <button class="btn btn-outline btn-sm" id="blockChatUserBtn" type="button" style="color:${initialBlocked ? "var(--primary)" : "var(--error)"};border-color:${initialBlocked ? "var(--primary)" : "var(--border)"};">
+                <i class="fa-solid ${initialBlocked ? "fa-unlock" : "fa-ban"}"></i> ${initialBlocked ? "Unblock" : "Block"}
               </button>
             </div>
+          </div>
+          <div class="chat-blocked-banner ${initialBlocked ? "" : "hidden"}" id="chatBlockedBanner">
+            <i class="fa-solid fa-ban" style="flex-shrink:0;"></i>
+            <span>You blocked ${escapeHtml(otherName)}. Existing messages stay visible — tap Unblock to send messages again.</span>
           </div>
           <div class="chat-safety-tip" id="chatSafetyTip">
             <div style="display:flex;align-items:flex-start;gap:8px;flex:1;min-width:0;">
@@ -6265,11 +6611,14 @@
         `,
         footerHtml: `
           <form id="chatSendForm" style="display:flex;gap:8px;width:100%;align-items:center;">
-            <input class="form-control" id="chatMsgInput" type="text" maxlength="600" placeholder="Type a message..." autocomplete="off" style="flex:1;min-width:0;" />
-            <button class="btn btn-primary" type="submit" aria-label="Send" style="flex-shrink:0;min-width:48px;min-height:46px;"><i class="fa-solid fa-paper-plane"></i></button>
+            <input class="form-control" id="chatMsgInput" type="text" maxlength="600" placeholder="${initialBlocked ? "Seller blocked. Tap Unblock above to reply." : "Type a message..."}" autocomplete="off" style="flex:1;min-width:0;" ${initialBlocked ? "disabled" : ""} />
+            <button class="btn btn-primary" id="chatSendBtn" type="submit" aria-label="Send" style="flex-shrink:0;min-width:48px;min-height:46px;" ${initialBlocked ? "disabled" : ""}><i class="fa-solid fa-paper-plane"></i></button>
           </form>
         `,
         onOpen: () => {
+          state.activeChatContext = { chatId, otherUid, otherName };
+          syncActiveChatBlockUI();
+
           const dismissSafetyBtn = document.getElementById("dismissChatSafetyBtn");
           const safetyTipEl = document.getElementById("chatSafetyTip");
           if (dismissSafetyBtn && safetyTipEl) {
@@ -6278,7 +6627,10 @@
           const reportUserBtn = document.getElementById("reportChatUserBtn");
           if (reportUserBtn) {
             reportUserBtn.addEventListener("click", () => {
-              openReportModal("user", otherUid || chatId, otherName, otherUid);
+              openReportModal("user", otherUid || chatId, otherName, otherUid, {
+                chatId,
+                onReturn: () => openChatThreadModal(chatId)
+              });
             });
           }
           const msgsBox = document.getElementById("chatMessagesList");
@@ -6315,36 +6667,57 @@
             }
           );
 
-          document.getElementById("blockChatUserBtn").addEventListener("click", async () => {
-            const isBlocked = Boolean(state.blockedMap[otherUid]);
-            try {
-              if (isBlocked) {
-                await remove(ref(state.db, `userBlocks/${state.user.uid}/${otherUid}`));
-                showToast("User unblocked.", "info");
-              } else {
-                await set(ref(state.db, `userBlocks/${state.user.uid}/${otherUid}`), true);
-                showToast("User blocked.", "warning");
+          const blockBtn = document.getElementById("blockChatUserBtn");
+          if (blockBtn) {
+            blockBtn.addEventListener("click", async () => {
+              if (isTogglingBlock || !otherUid) return;
+              isTogglingBlock = true;
+              blockBtn.disabled = true;
+              const wasBlocked = Boolean(state.blockedMap && state.blockedMap[otherUid]);
+              try {
+                if (wasBlocked) {
+                  await remove(ref(state.db, `userBlocks/${state.user.uid}/${otherUid}`));
+                  if (state.blockedMap) delete state.blockedMap[otherUid];
+                  showToast("Seller unblocked. You can send messages again.", "success");
+                } else {
+                  await set(ref(state.db, `userBlocks/${state.user.uid}/${otherUid}`), true);
+                  if (!state.blockedMap) state.blockedMap = {};
+                  state.blockedMap[otherUid] = true;
+                  showToast("Seller blocked. Chat remains accessible if you want to unblock later.", "warning");
+                }
+                syncActiveChatBlockUI();
+                if (state.activeNav === "notifications" && state.inboxTab === "chats") {
+                  renderNotificationsView();
+                }
+              } catch (err) {
+                showToast("Could not update block status: " + (err && err.message ? err.message : "Unknown error"), "error");
+                syncActiveChatBlockUI();
+              } finally {
+                blockBtn.disabled = false;
+                isTogglingBlock = false;
               }
-              closeActionPage();
-            } catch (err) {
-              showToast(err.message, "error");
-            }
-          });
+            });
+          }
 
           document.getElementById("chatSendForm").addEventListener("submit", async (e) => {
             e.preventDefault();
-            if (state.blockedMap[otherUid]) {
-              showToast("Unblock this user before sending messages.", "warning");
+            if (isSendingMsg) return;
+            if (otherUid && state.blockedMap && state.blockedMap[otherUid]) {
+              showToast("Unblock this seller before sending messages.", "warning");
               return;
             }
             const inp = document.getElementById("chatMsgInput");
-            const txt = inp.value.trim();
+            const txt = inp ? inp.value.trim() : "";
             if (!txt) return;
+            isSendingMsg = true;
             inp.value = "";
             try {
               await sendMessageToChat(chatId, otherUid, txt, chat.productTitle);
             } catch (err) {
-              showToast("Send failed: " + err.message, "error");
+              if (inp && !inp.value) inp.value = txt;
+              showToast("Send failed: " + (err && err.message ? err.message : "Network error"), "error");
+            } finally {
+              isSendingMsg = false;
             }
           });
         }
@@ -6417,12 +6790,13 @@
           const otherUid = getOtherParticipantUid(c, state.user.uid);
           const otherName = (c.participantNames && c.participantNames[otherUid]) || "User";
           const unread = Number(c.unread?.[state.user.uid]) || 0;
+          const isUserBlocked = Boolean(otherUid && state.blockedMap && state.blockedMap[otherUid]);
           return `
             <div class="chat-list-item" data-chat-id="${escapeHtml(c.id)}">
               <img class="chat-thumb" src="${safeImgUrl(c.productImage)}" onerror="this.src='${FALLBACK_SVG}'" />
               <div style="flex:1;min-width:0;">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <strong style="font-size:14px;">${escapeHtml(otherName)}</strong>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <strong style="font-size:14px;display:flex;align-items:center;gap:6px;">${escapeHtml(otherName)}${isUserBlocked ? `<span class="badge" style="background:rgba(231,76,60,0.12);color:var(--error);font-size:10px;">Blocked</span>` : ""}</strong>
                   <span style="font-size:11px;color:var(--text-secondary);">${timeAgo(c.lastMessageAt)}</span>
                 </div>
                 <div style="font-size:12px;color:var(--primary);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.productTitle || "")}</div>
@@ -6481,7 +6855,7 @@
       }
       if (!state.user) {
         if (promptMsg) showToast(promptMsg, "info");
-        closeActionPage();
+        closeActionPage(false, true);
         closeProductDetail();
         openAuthPage();
         return false;
@@ -6489,7 +6863,7 @@
       return true;
     }
 
-    function formatFirebaseAuthError(err) {
+    function formatFirebaseAuthError(err, context = "general") {
       const code = err && err.code ? String(err.code) : "";
       const rawMsg = err && err.message ? String(err.message) : "Authentication failed.";
       switch (code) {
@@ -6498,22 +6872,31 @@
         case "auth/email-already-in-use":
           return "This email is already registered. Please switch to Login.";
         case "auth/operation-not-allowed":
-          return "This sign-in method is not enabled in Firebase Console → Authentication → Sign-in method.";
+          return "This sign-in method is not enabled in Firebase Authentication.";
         case "auth/invalid-email":
+        case "auth/missing-email":
           return "Please enter a valid email address.";
         case "auth/missing-password":
           return "Please enter your password.";
         case "auth/user-not-found":
         case "auth/wrong-password":
+        case "auth/invalid-login-credentials":
           return "Incorrect email or password. Please check and try again.";
         case "auth/invalid-credential":
-          return `Invalid or rejected credential (${code}). Check email/password or Firebase Google Sign-In Web Client ID / SHA-1 config.`;
+          if (context === "email") {
+            return "Incorrect email or password. Please check and try again.";
+          }
+          if (context === "google") {
+            return `Google credential was rejected by Firebase (${code}). Check Firebase Google Sign-In Web Client ID / SHA-1 config.`;
+          }
+          return `Invalid or rejected credential (${code}). Please check your sign-in details.`;
         case "auth/user-disabled":
-          return "This account has been disabled.";
+          return "This account has been disabled. Please contact support.";
         case "auth/too-many-requests":
           return "Too many attempts. Please wait a few minutes and try again.";
         case "auth/network-request-failed":
-          return "Network error. Please check your internet connection.";
+        case "auth/timeout":
+          return "Network error. Please check your internet connection and try again.";
         case "auth/popup-closed-by-user":
           return "Google sign-in popup was closed before finishing.";
         case "auth/cancelled-popup-request":
@@ -6526,8 +6909,12 @@
           return "An account already exists with this email using a different sign-in method (e.g., Email & Password).";
         case "auth/operation-not-supported-in-this-environment":
           return "Browser popup/redirect sign-in is unsupported in a file:// or embedded WebView origin. Use hosted HTTPS in Chrome or native Android Google Sign-In.";
-        default:
+        default: {
+          if (rawMsg && /network|offline|timeout|failed to fetch|connection/i.test(rawMsg)) {
+            return "Network error. Please check your internet connection and try again.";
+          }
           return code ? `${rawMsg} (${code})` : rawMsg;
+        }
       }
     }
 
@@ -6635,26 +7022,35 @@
       });
     }
 
+    let isForgotPasswordSubmitting = false;
+
     if (forgotPasswordBtn) {
       forgotPasswordBtn.addEventListener("click", async () => {
+        if (isForgotPasswordSubmitting) return;
         setAuthPageError("");
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          setAuthPageError("You appear to be offline. Please check your internet connection and try again.");
+          return;
+        }
         if (!state.firebaseReady || !state.auth) {
           setAuthPageError("Firebase is still connecting. Please wait a moment.");
           return;
         }
         const email = (authPageEmailEl ? authPageEmailEl.value : "").trim();
-        if (!email) {
-          setAuthPageError("Enter your email address above, then tap Forgot Password.");
+        if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
+          setAuthPageError("Enter your valid email address above, then tap Forgot Password.");
           return;
         }
+        isForgotPasswordSubmitting = true;
         forgotPasswordBtn.disabled = true;
         forgotPasswordBtn.textContent = "Sending...";
         try {
           await sendPasswordResetEmail(state.auth, email);
           setAuthPageSuccess(`Password reset email sent to ${email}. Check your inbox (and spam folder).`);
         } catch (err) {
-          setAuthPageError(formatFirebaseAuthError(err));
+          setAuthPageError(formatFirebaseAuthError(err, "email"));
         } finally {
+          isForgotPasswordSubmitting = false;
           forgotPasswordBtn.disabled = false;
           forgotPasswordBtn.textContent = "Forgot Password?";
         }
@@ -6819,11 +7215,18 @@
       });
     }
 
+    let isGoogleAuthSubmitting = false;
+
     if (googleSignInBtn) {
       googleSignInBtn.addEventListener("click", async () => {
+        if (isGoogleAuthSubmitting || isEmailAuthSubmitting) return;
         setAuthPageError("");
         showGoogleDiagPanel(null);
         updateAuthBuildBadge();
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          setAuthPageError("You appear to be offline. Please check your internet connection and try again.");
+          return;
+        }
         if (!state.firebaseReady || !state.auth) {
           setAuthPageError("Firebase is not initialized yet. Please wait.");
           return;
@@ -6839,7 +7242,9 @@
           firebaseAuthResult: "NOT_STARTED"
         };
         const textEl = document.getElementById("googleSignInText");
+        isGoogleAuthSubmitting = true;
         googleSignInBtn.disabled = true;
+        if (authSubmitBtn) authSubmitBtn.disabled = true;
         if (textEl) textEl.textContent = "Connecting to Google...";
         try {
           if (window.AndroidBridge && typeof window.AndroidBridge.signInWithGoogle === "function") {
@@ -6918,30 +7323,64 @@
               return;
             } catch (redirErr) {
               console.error("[GoogleSignIn] signInWithRedirect failed", redirErr);
-              setAuthPageError(formatFirebaseAuthError(redirErr));
+              setAuthPageError(formatFirebaseAuthError(redirErr, "google"));
             }
+          } else if (code === "ANDROID_CREDENTIAL_CANCELLATION") {
+            setAuthPageError("Google sign-in was cancelled. Tap Continue with Google to try again.");
+          } else if (code === "ANDROID_GOOGLE_NETWORK_ERROR") {
+            setAuthPageError("Network error during Google Sign-In. Please check your internet connection.");
+          } else if (code === "ANDROID_GOOGLE_TIMEOUT" || code === "ANDROID_SIGNIN_TIMEOUT") {
+            setAuthPageError("Google Sign-In timed out due to slow connection. Please try again.");
           } else {
             const displayError = code.startsWith("ANDROID_")
               ? `${rawMessage} (${code})`
-              : formatFirebaseAuthError(err);
+              : formatFirebaseAuthError(err, "google");
             setAuthPageError(displayError);
-            if (window.AndroidBridge) {
+            if (window.AndroidBridge && code !== "ANDROID_CREDENTIAL_CANCELLATION") {
               showGoogleDiagPanel(diagState);
             }
           }
         } finally {
+          isGoogleAuthSubmitting = false;
           googleSignInBtn.disabled = false;
+          if (authSubmitBtn) authSubmitBtn.disabled = false;
           if (textEl) textEl.textContent = "Continue with Google";
         }
       });
     }
 
+    let isEmailAuthSubmitting = false;
+
+    async function writeUserProfileWithRetry(uid, profilePayload, maxAttempts = 2) {
+      let lastErr = null;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          await set(ref(state.db, `users/${uid}`), profilePayload);
+          return true;
+        } catch (err) {
+          lastErr = err;
+          if (err && err.code === "PERMISSION_DENIED") throw err;
+          if (attempt < maxAttempts) {
+            await new Promise(r => setTimeout(r, 900));
+          }
+        }
+      }
+      throw lastErr;
+    }
+
     async function submitEmailAuth() {
+      if (isEmailAuthSubmitting || isGoogleAuthSubmitting) return;
       setAuthPageError("");
-      if (!state.firebaseReady || !state.auth) {
-        setAuthPageError("Firebase is not initialized yet. Please wait or check connection.");
+
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        setAuthPageError("No internet connection. Please connect and try again.");
         return;
       }
+      if (!state.firebaseReady || !state.auth) {
+        setAuthPageError("Firebase is still connecting. Please wait a few seconds and try again.");
+        return;
+      }
+
       const email = (authPageEmailEl ? authPageEmailEl.value : "").trim();
       const pass = authPagePasswordEl ? authPagePasswordEl.value : "";
       const fullName = (authPageNameEl ? authPageNameEl.value : "").trim();
@@ -6950,8 +7389,12 @@
         setAuthPageError("Please enter your full name (at least 2 characters).");
         return;
       }
-      if (!email || !pass) {
-        setAuthPageError("Please enter both email address and password.");
+      if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
+        setAuthPageError("Please enter a valid email address.");
+        return;
+      }
+      if (!pass) {
+        setAuthPageError("Please enter your password.");
         return;
       }
       if (authMode === "signup" && pass.length < 6) {
@@ -6959,15 +7402,32 @@
         return;
       }
 
-      authSubmitBtn.disabled = true;
-      authSubmitBtn.textContent = authMode === "signup" ? "Creating Account..." : "Logging in...";
+      isEmailAuthSubmitting = true;
+      if (authSubmitBtn) {
+        authSubmitBtn.disabled = true;
+        authSubmitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${authMode === "signup" ? "Creating Account..." : "Logging in..."}`;
+      }
+      if (authTabLoginBtn) authTabLoginBtn.disabled = true;
+      if (authTabSignupBtn) authTabSignupBtn.disabled = true;
+      if (googleSignInBtn) googleSignInBtn.disabled = true;
+
+      // Notify user politely on slow connections without cancelling the valid Firebase request
+      const slowNetTimer = setTimeout(() => {
+        if (!isEmailAuthSubmitting) return;
+        setAuthPageSuccess("Slow internet detected — still connecting safely, please wait...");
+        if (authSubmitBtn) {
+          authSubmitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Still connecting...`;
+        }
+      }, 6000);
 
       try {
+        try { state.db?.goOnline?.(); } catch {}
         if (authMode === "signup") {
-          const cred = await createUserWithEmailAndPassword(state.auth, email, pass);
           const cleanName = fullName || email.split("@")[0] || "ReStore User";
+          state.pendingSignupName = cleanName;
+          const cred = await createUserWithEmailAndPassword(state.auth, email, pass);
           await updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
-          await set(ref(state.db, `users/${cred.user.uid}`), {
+          const profilePayload = {
             name: cleanName,
             email,
             photoURL: "",
@@ -6975,18 +7435,46 @@
             blocked: false,
             premiumSeller: false,
             createdAt: Date.now()
-          });
+          };
+          try {
+            if (profileSyncPromises[cred.user.uid]) {
+              await profileSyncPromises[cred.user.uid].catch(() => {});
+            }
+            if (state.userProfile) {
+              if (state.userProfile.name !== cleanName) {
+                await update(ref(state.db, `users/${cred.user.uid}`), { name: cleanName });
+                state.userProfile = { ...state.userProfile, name: cleanName };
+              }
+            } else {
+              await writeUserProfileWithRetry(cred.user.uid, profilePayload, 2);
+              state.userProfile = profilePayload;
+            }
+          } catch (profErr) {
+            console.warn("Initial profile write deferred due to slow network:", profErr);
+          }
           showToast("Account created! Welcome to ReStore.", "success");
         } else {
-          await signInWithEmailAndPassword(state.auth, email, pass);
+          const cred = await signInWithEmailAndPassword(state.auth, email, pass);
+          if (cred && cred.user) {
+            await syncCurrentUserProfile(cred.user).catch(() => {});
+          }
           showToast("Signed in successfully!", "success");
         }
+        setAuthPageSuccess("");
         closeAuthPage();
       } catch (err) {
-        setAuthPageError(formatFirebaseAuthError(err));
+        setAuthPageError(formatFirebaseAuthError(err, "email"));
       } finally {
-        authSubmitBtn.disabled = false;
-        authSubmitBtn.textContent = authMode === "signup" ? "Create Account" : "Login";
+        clearTimeout(slowNetTimer);
+        state.pendingSignupName = "";
+        isEmailAuthSubmitting = false;
+        if (authSubmitBtn) {
+          authSubmitBtn.disabled = false;
+          authSubmitBtn.textContent = authMode === "signup" ? "Create Account" : "Login";
+        }
+        if (authTabLoginBtn) authTabLoginBtn.disabled = false;
+        if (authTabSignupBtn) authTabSignupBtn.disabled = false;
+        if (googleSignInBtn) googleSignInBtn.disabled = false;
       }
     }
 
@@ -7006,44 +7494,65 @@
     function openEditProfileModal() {
       if (!requireAuth()) return;
       const p = state.userProfile || {};
-      openModal({
+      let isSavingProfile = false;
+      openActionPage({
         title: "Edit Profile",
         bodyHtml: `
-          <form id="editProfileForm">
+          <form class="form-card" id="editProfileForm" style="padding:14px;">
             <div class="form-group">
-              <label class="form-label">Full Name *</label>
+              <label class="form-label" for="profName">Full Name *</label>
               <input class="form-control" id="profName" value="${escapeHtml(p.name || "")}" required />
             </div>
             <div class="form-group">
-              <label class="form-label">City</label>
+              <label class="form-label" for="profCity">City</label>
               <select class="form-control" id="profCity">
                 ${INITIAL_CITIES.filter(c => c.name !== "All Cities").map(c => `<option value="${escapeHtml(c.name)}" ${p.city === c.name ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}
               </select>
             </div>
-            <div class="form-group">
-              <label class="form-label">Profile Image URL (HTTPS Only)</label>
+            <div class="form-group" style="margin-bottom:4px;">
+              <label class="form-label" for="profPhoto">Profile Image URL (HTTPS Only)</label>
               <input class="form-control" id="profPhoto" type="url" value="${escapeHtml(p.photoURL || "")}" placeholder="https://example.com/avatar.jpg" />
             </div>
-            <button class="btn btn-primary btn-block" type="submit">Save Profile</button>
           </form>
         `,
+        footerHtml: `<button class="btn btn-primary btn-block" id="saveProfileBtn" type="button" style="min-height:48px;"><i class="fa-solid fa-floppy-disk"></i> Save Profile</button>`,
         onOpen: () => {
-          document.getElementById("editProfileForm").addEventListener("submit", async (e) => {
-            e.preventDefault();
+          const form = document.getElementById("editProfileForm");
+          const saveBtn = document.getElementById("saveProfileBtn");
+          const submitProfile = async () => {
+            if (isSavingProfile) return;
             const name = document.getElementById("profName").value.trim();
             const city = document.getElementById("profCity").value;
             const photoURL = document.getElementById("profPhoto").value.trim();
-            if (name.length < 2) { showToast("Name is required.", "error"); return; }
+            if (name.length < 2) { showToast("Name must be at least 2 characters.", "error"); return; }
             if (photoURL && !isValidHttpsUrl(photoURL)) { showToast("Profile image must be a valid HTTPS URL.", "error"); return; }
+            isSavingProfile = true;
+            if (saveBtn) {
+              saveBtn.disabled = true;
+              saveBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Saving...`;
+            }
             try {
               await update(ref(state.db, `users/${state.user.uid}`), { name, city, photoURL });
               showToast("Profile updated!", "success");
-              closeModal();
+              closeActionPage();
               renderProfileView();
             } catch (err) {
-              showToast("Failed to update profile: " + err.message, "error");
+              showToast("Failed to update profile: " + (err && err.message ? err.message : "Network error"), "error");
+              if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Save Profile`;
+              }
+            } finally {
+              isSavingProfile = false;
             }
-          });
+          };
+          if (form) {
+            form.addEventListener("submit", (e) => {
+              e.preventDefault();
+              submitProfile();
+            });
+          }
+          if (saveBtn) saveBtn.addEventListener("click", submitProfile);
         }
       });
     }

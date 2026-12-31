@@ -2020,6 +2020,63 @@
       min-height: 20px;
       margin-bottom: 8px;
     }
+    .seller-rating-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 4px 10px 4px 0;
+      margin-top: 2px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-align: left;
+      cursor: pointer;
+    }
+    .seller-rating-btn:active { opacity: 0.72; }
+    .seller-rating-chevron {
+      font-size: 10px;
+      opacity: 0.7;
+    }
+    .reviews-summary-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .reviews-summary-score {
+      min-width: 78px;
+      text-align: center;
+      padding-right: 14px;
+      border-right: 1px solid var(--border);
+    }
+    .reviews-summary-score-num {
+      font-size: 32px;
+      font-weight: 900;
+      line-height: 1.05;
+      color: var(--primary-dark);
+    }
+    .review-item-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow-sm);
+    }
+    .review-stars-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      color: #F59E0B;
+      font-size: 12.5px;
+    }
 
     /* Toast */
     .toast-stack {
@@ -2776,6 +2833,8 @@
       lang: localStorage.getItem(STORAGE_KEYS.LANG) || "en",
       theme: localStorage.getItem(STORAGE_KEYS.THEME) || "light",
       selectedCity: localStorage.getItem(STORAGE_KEYS.CITY) || "All Cities",
+      nearMeActive: false,
+      nearMeLabel: "",
       userCoords: null,
       categories: [...INITIAL_CATEGORIES],
       rawCategories: null,
@@ -2819,6 +2878,7 @@
         onlyLast24h: false
       },
       sellCoords: null,
+      sellDetectedLocationName: "",
       sellCoordsIsExact: true,
       sellGpsPendingCallback: null,
       sellImages: [],
@@ -2942,13 +3002,13 @@
       let bestKm = Infinity;
       for (const c of INITIAL_CITIES) {
         if (!c || c.lat == null || c.lng == null) continue;
-        const km = haversineKm(nLat, nLng, c.lat, c.lng);
+        const km = haversineKmExact(nLat, nLng, c.lat, c.lng);
         if (km !== null && km < bestKm) {
           bestKm = km;
           bestCity = c.name;
         }
       }
-      return bestKm <= 160 ? bestCity : "";
+      return bestKm <= 800 ? bestCity : "";
     }
 
     async function reverseGeocodeCity(lat, lng) {
@@ -2956,7 +3016,18 @@
         const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&accept-language=en`;
         const data = await fetchJsonWithTimeout(url, 5000);
         const addr = data && data.address ? data.address : {};
-        const resolved = String(addr.city || addr.town || addr.village || addr.municipality || addr.state_district || addr.county || addr.state || "").trim();
+        const resolved = String(
+          addr.city ||
+          addr.town ||
+          addr.village ||
+          addr.suburb ||
+          addr.city_district ||
+          addr.municipality ||
+          addr.state_district ||
+          addr.county ||
+          addr.state ||
+          ""
+        ).trim();
         if (resolved) return resolved;
       } catch {}
       return inferNearestCity(lat, lng);
@@ -3103,7 +3174,7 @@
         (nLat !== 0 || nLng !== 0);
     }
 
-    function haversineKm(lat1, lon1, lat2, lon2) {
+    function haversineKmExact(lat1, lon1, lat2, lon2) {
       if (
         lat1 === null || lat1 === undefined || lat1 === "" ||
         lon1 === null || lon1 === undefined || lon1 === "" ||
@@ -3120,22 +3191,37 @@
       const dLat = toRad(nLat2 - nLat1);
       const dLon = toRad(nLon2 - nLon1);
       const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(nLat1)) * Math.cos(toRad(nLat2)) * Math.sin(dLon / 2) ** 2;
-      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const exact = haversineKmExact(lat1, lon1, lat2, lon2);
+      return exact === null ? null : Math.round(exact);
     }
 
     function formatDistanceLabel(km, withAway = false) {
       if (km === null || km === undefined || !Number.isFinite(Number(km))) return "";
       const val = Number(km);
-      const base = val < 1 ? "< 1 km" : `${val} km`;
+      const base = val < 1 ? "< 1 km" : `${Math.round(val)} km`;
       return withAway ? `${base} away` : base;
+    }
+
+    function getProductDisplayLocation(p) {
+      if (!p) return "India";
+      if (hasValidCoords(p) && p.locationName && String(p.locationName).trim()) {
+        return String(p.locationName).trim();
+      }
+      return String(p.location || p.locationName || "India").trim() || "India";
     }
 
     function getActiveCoords() {
       if (state.userCoords && Number.isFinite(Number(state.userCoords.lat)) && Number.isFinite(Number(state.userCoords.lng))) {
         return state.userCoords;
       }
-      const city = INITIAL_CITIES.find(c => c.name === state.selectedCity);
-      if (city && city.lat != null) return { lat: city.lat, lng: city.lng };
+      if (!state.nearMeActive) {
+        const city = INITIAL_CITIES.find(c => c.name === state.selectedCity);
+        if (city && city.lat != null) return { lat: city.lat, lng: city.lng };
+      }
       return null;
     }
 
@@ -4141,17 +4227,70 @@
       return state.products.filter(p => p.status === "approved");
     }
 
+    const NEAR_ME_RADIUS_KM = 25;
+
+    function matchesHomeCategoryAndSub(p) {
+      if (state.filters.category) {
+        const cat = findCategoryByIdOrName(state.filters.category);
+        const matchCat = p.category === state.filters.category || (cat && (p.category === cat.id || p.category === cat.name));
+        if (!matchCat) return false;
+      }
+      if (state.filters.subcategory && p.subcategory !== state.filters.subcategory) return false;
+      return true;
+    }
+
+    function partitionNearMeProducts(list, coords) {
+      if (!coords || !Number.isFinite(Number(coords.lat)) || !Number.isFinite(Number(coords.lng))) {
+        return { within25: [], withoutCoords: [...list] };
+      }
+      const within25Scored = [];
+      const withoutCoords = [];
+      for (const p of list) {
+        if (hasValidCoords(p)) {
+          const distKm = haversineKmExact(coords.lat, coords.lng, Number(p.latitude), Number(p.longitude));
+          if (distKm !== null && distKm <= NEAR_ME_RADIUS_KM) {
+            within25Scored.push({ p, distKm });
+          }
+        } else {
+          withoutCoords.push(p);
+        }
+      }
+      within25Scored.sort((a, b) => {
+        if (a.distKm !== b.distKm) return a.distKm - b.distKm;
+        return (b.p.createdAt || 0) - (a.p.createdAt || 0);
+      });
+      withoutCoords.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      return {
+        within25: within25Scored.map(entry => entry.p),
+        withoutCoords
+      };
+    }
+
+    function exitNearMeToAllCities() {
+      state.nearMeActive = false;
+      state.nearMeLabel = "";
+      state.selectedCity = "All Cities";
+      localStorage.setItem(STORAGE_KEYS.CITY, "All Cities");
+      const lbl = document.getElementById("currentLocationLabel");
+      if (lbl) lbl.textContent = "All Cities";
+      renderHomeFeeds();
+      if (state.activeNav === "search") renderSearchResults();
+    }
+
     function filterByHomeSelection(list) {
-      return list.filter(p => {
+      const catFiltered = list.filter(matchesHomeCategoryAndSub);
+      if (state.nearMeActive && state.userCoords) {
+        const { within25, withoutCoords } = partitionNearMeProducts(catFiltered, state.userCoords);
+        if (within25.length === 0) return [];
+        return [...within25, ...withoutCoords];
+      }
+      return catFiltered.filter(p => {
         if (state.selectedCity && state.selectedCity !== "All Cities") {
-          if ((p.location || "").toLowerCase() !== state.selectedCity.toLowerCase()) return false;
+          const target = state.selectedCity.toLowerCase();
+          const dispLoc = getProductDisplayLocation(p).toLowerCase();
+          const rawLoc = String(p.location || "").trim().toLowerCase();
+          if (dispLoc !== target && rawLoc !== target) return false;
         }
-        if (state.filters.category) {
-          const cat = findCategoryByIdOrName(state.filters.category);
-          const matchCat = p.category === state.filters.category || (cat && (p.category === cat.id || p.category === cat.name));
-          if (!matchCat) return false;
-        }
-        if (state.filters.subcategory && p.subcategory !== state.filters.subcategory) return false;
         return true;
       });
     }
@@ -4171,10 +4310,11 @@
       const isFav = Boolean(state.wishlist && state.wishlist[p.id]);
       const coords = getActiveCoords();
       const dist = coords && hasValidCoords(p)
-        ? haversineKm(coords.lat, coords.lng, Number(p.latitude), Number(p.longitude))
+        ? haversineKmExact(coords.lat, coords.lng, Number(p.latitude), Number(p.longitude))
         : null;
       const distText = formatDistanceLabel(dist, false);
       const hasPriceDrop = p.previousPrice && Number(p.previousPrice) > Number(p.price);
+      const displayCity = getProductDisplayLocation(p);
 
       return `
         <article class="product-card" data-product-id="${escapeHtml(p.id)}">
@@ -4199,7 +4339,7 @@
             <div class="card-meta">
               <div class="card-loc">
                 <i class="fa-solid fa-location-dot" style="color:var(--primary)"></i>
-                <span>${escapeHtml(p.location || "India")}${distText ? ` · ${escapeHtml(distText)}` : ""}</span>
+                <span>${escapeHtml(displayCity)}${distText ? ` · ${escapeHtml(distText)}` : ""}</span>
               </div>
               <span class="cond-tag">${escapeHtml(p.condition || "Used")}</span>
             </div>
@@ -4242,17 +4382,36 @@
         return;
       }
 
-      const approved = filterByHomeSelection(getApprovedProducts());
+      const isNearMe = Boolean(state.nearMeActive && state.userCoords && Number.isFinite(Number(state.userCoords.lat)) && Number.isFinite(Number(state.userCoords.lng)));
+      const coords = getActiveCoords();
+
+      let approved = [];
+      let nearby = [];
+      let nearMeEmpty = false;
+
+      if (isNearMe) {
+        const catMatched = getApprovedProducts().filter(matchesHomeCategoryAndSub);
+        const { within25, withoutCoords } = partitionNearMeProducts(catMatched, state.userCoords);
+        if (within25.length === 0) {
+          nearMeEmpty = true;
+          approved = [];
+          nearby = [];
+        } else {
+          approved = [...within25, ...withoutCoords];
+          nearby = within25.slice(0, 10);
+        }
+      } else {
+        approved = filterByHomeSelection(getApprovedProducts());
+        nearby = [...approved].sort((a, b) => {
+          if (!coords) return (b.createdAt || 0) - (a.createdAt || 0);
+          const dA = hasValidCoords(a) ? haversineKmExact(coords.lat, coords.lng, a.latitude, a.longitude) : 99999;
+          const dB = hasValidCoords(b) ? haversineKmExact(coords.lat, coords.lng, b.latitude, b.longitude) : 99999;
+          return dA - dB;
+        }).slice(0, 10);
+      }
+
       const urgent = approved.filter(p => p.urgent);
       const featured = approved.filter(p => p.featured);
-
-      const coords = getActiveCoords();
-      const nearby = [...approved].sort((a, b) => {
-        if (!coords) return (b.createdAt || 0) - (a.createdAt || 0);
-        const dA = hasValidCoords(a) ? haversineKm(coords.lat, coords.lng, a.latitude, a.longitude) : 99999;
-        const dB = hasValidCoords(b) ? haversineKm(coords.lat, coords.lng, b.latitude, b.longitude) : 99999;
-        return dA - dB;
-      }).slice(0, 10);
 
       document.getElementById("urgentSection").classList.toggle("hidden", urgent.length === 0);
       urgentEl.innerHTML = urgent.map(buildProductCardHtml).join("");
@@ -4267,7 +4426,25 @@
       bindProductCardEvents(nearbyEl);
 
       document.getElementById("latestCountBadge").textContent = `${approved.length} ${approved.length === 1 ? "item" : "items"}`;
-      if (approved.length === 0) {
+      if (nearMeEmpty) {
+        const areaText = state.nearMeLabel ? ` within 25 km of ${escapeHtml(state.nearMeLabel)}` : " within 25 km of your location";
+        latestEl.innerHTML = `
+          <div class="empty-state" style="grid-column:1/-1;">
+            <div class="empty-state-icon"><i class="fa-solid fa-location-crosshairs"></i></div>
+            <h3>No items near you</h3>
+            <p>We could not find any active listings${areaText}.</p>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" id="emptyShowAllCitiesBtn" type="button">
+                <i class="fa-solid fa-earth-asia"></i> Show all cities
+              </button>
+              <button class="btn btn-outline btn-sm" id="emptyNearMePostBtn" type="button">
+                <i class="fa-solid fa-plus"></i> Post an Ad
+              </button>
+            </div>
+          </div>`;
+        document.getElementById("emptyShowAllCitiesBtn").addEventListener("click", exitNearMeToAllCities);
+        document.getElementById("emptyNearMePostBtn").addEventListener("click", () => switchNav("sell"));
+      } else if (approved.length === 0) {
         latestEl.innerHTML = `
           <div class="empty-state" style="grid-column:1/-1;">
             <div class="empty-state-icon"><i class="fa-solid fa-store"></i></div>
@@ -4302,52 +4479,105 @@
     /* =========================================================
        9. LOCATION SELECTOR & GPS DISTANCE DISCOVERY
        ========================================================= */
+    function buildLocationChooserBodyHtml() {
+      const hasNearEntry = Boolean(state.nearMeActive || (state.userCoords && state.userCoords.city));
+      const nearLabel = state.nearMeLabel || state.userCoords?.city || "Current Location";
+      return `
+        <button class="btn btn-outline btn-block" id="modalUseGpsBtn" type="button" style="margin-bottom:14px;">
+          <i class="fa-solid fa-location-crosshairs" style="color:var(--primary)"></i> Detect My Current GPS Location
+        </button>
+        <div class="menu-list" id="locationMenuList">
+          ${hasNearEntry ? `
+            <button class="menu-row near-me-choice-btn" id="nearMeChoiceBtn" type="button">
+              <span><i class="fa-solid fa-location-crosshairs" style="color:var(--primary);margin-right:8px;"></i>Near me (${escapeHtml(nearLabel)})</span>
+              ${state.nearMeActive ? '<i class="fa-solid fa-check" style="color:var(--primary)"></i>' : ''}
+            </button>
+          ` : ''}
+          ${INITIAL_CITIES.map(c => `
+            <button class="menu-row city-choice-btn" data-city="${escapeHtml(c.name)}" type="button">
+              <span><i class="fa-solid fa-location-dot" style="color:var(--primary);margin-right:8px;"></i>${escapeHtml(c.name)}</span>
+              ${!state.nearMeActive && state.selectedCity === c.name ? '<i class="fa-solid fa-check" style="color:var(--primary)"></i>' : ''}
+            </button>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function wireLocationChooserEvents(pageSeq) {
+      const gpsBtn = document.getElementById("modalUseGpsBtn");
+      const nearMeBtn = document.getElementById("nearMeChoiceBtn");
+
+      if (gpsBtn) {
+        gpsBtn.addEventListener("click", () => {
+          const origHtml = gpsBtn.innerHTML;
+          gpsBtn.disabled = true;
+          gpsBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin" style="color:var(--primary)"></i> Detecting GPS Location...`;
+          try {
+            requestGpsLocation((coords) => {
+              const placeName = String(coords?.city || state.nearMeLabel || "Current Location").trim();
+              state.nearMeActive = true;
+              state.nearMeLabel = placeName;
+              const lbl = document.getElementById("currentLocationLabel");
+              if (lbl) lbl.textContent = placeName;
+              renderHomeFeeds();
+              if (state.activeNav === "search") renderSearchResults();
+
+              if (actionFullPageEl && actionFullPageEl.classList.contains("open")) {
+                actionPageBodyEl.innerHTML = buildLocationChooserBodyHtml();
+                wireLocationChooserEvents(pageSeq);
+                setTimeout(() => {
+                  if (actionFullPageEl.classList.contains("open") && document.getElementById("nearMeChoiceBtn")) {
+                    closeActionPage();
+                  }
+                }, 800);
+              }
+            }, () => {
+              if (gpsBtn && document.body.contains(gpsBtn)) {
+                gpsBtn.disabled = false;
+                gpsBtn.innerHTML = origHtml;
+              }
+            }, { activateNearMe: true });
+          } catch (gpsErr) {
+            gpsBtn.disabled = false;
+            gpsBtn.innerHTML = origHtml;
+            showToast("GPS error: " + (gpsErr && gpsErr.message ? gpsErr.message : String(gpsErr)), "error");
+          }
+        });
+      }
+
+      if (nearMeBtn) {
+        nearMeBtn.addEventListener("click", () => {
+          const placeName = state.nearMeLabel || state.userCoords?.city || "Current Location";
+          state.nearMeActive = true;
+          state.nearMeLabel = placeName;
+          const lbl = document.getElementById("currentLocationLabel");
+          if (lbl) lbl.textContent = placeName;
+          closeActionPage();
+          renderHomeFeeds();
+          if (state.activeNav === "search") renderSearchResults();
+        });
+      }
+
+      actionPageBodyEl.querySelectorAll(".city-choice-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.nearMeActive = false;
+          state.nearMeLabel = "";
+          state.selectedCity = btn.dataset.city;
+          localStorage.setItem(STORAGE_KEYS.CITY, state.selectedCity);
+          document.getElementById("currentLocationLabel").textContent = state.selectedCity;
+          closeActionPage();
+          renderHomeFeeds();
+          if (state.activeNav === "search") renderSearchResults();
+        });
+      });
+    }
+
     document.getElementById("locationBtn").addEventListener("click", () => {
       try {
         openActionPage({
           title: "Choose Location",
-          bodyHtml: `
-            <button class="btn btn-outline btn-block" id="modalUseGpsBtn" type="button" style="margin-bottom:14px;">
-              <i class="fa-solid fa-location-crosshairs" style="color:var(--primary)"></i> Detect My Current GPS Location
-            </button>
-            <div class="menu-list">
-              ${INITIAL_CITIES.map(c => `
-                <button class="menu-row city-choice-btn" data-city="${escapeHtml(c.name)}" type="button">
-                  <span><i class="fa-solid fa-location-dot" style="color:var(--primary);margin-right:8px;"></i>${escapeHtml(c.name)}</span>
-                  ${state.selectedCity === c.name ? '<i class="fa-solid fa-check" style="color:var(--primary)"></i>' : ''}
-                </button>
-              `).join("")}
-            </div>
-          `,
-          onOpen: () => {
-            document.getElementById("modalUseGpsBtn").addEventListener("click", () => {
-              try {
-                requestGpsLocation((coords) => {
-                  if (coords && coords.city) {
-                    const lbl = document.getElementById("currentLocationLabel");
-                    if (lbl) lbl.textContent = coords.city;
-                  }
-                  closeActionPage();
-                }, (errMsg) => {
-                  closeActionPage();
-                  if (errMsg) showToast(errMsg, "error");
-                });
-              } catch (gpsErr) {
-                closeActionPage();
-                showToast("GPS error: " + (gpsErr && gpsErr.message ? gpsErr.message : String(gpsErr)), "error");
-              }
-            });
-            actionPageBodyEl.querySelectorAll(".city-choice-btn").forEach(btn => {
-              btn.addEventListener("click", () => {
-                state.selectedCity = btn.dataset.city;
-                localStorage.setItem(STORAGE_KEYS.CITY, state.selectedCity);
-                document.getElementById("currentLocationLabel").textContent = state.selectedCity;
-                closeActionPage();
-                renderHomeFeeds();
-                if (state.activeNav === "search") renderSearchResults();
-              });
-            });
-          }
+          bodyHtml: buildLocationChooserBodyHtml(),
+          onOpen: () => wireLocationChooserEvents(Date.now())
         });
       } catch (err) {
         closeActionPage();
@@ -4372,6 +4602,7 @@
 
     function requestGpsLocation(cb, errCb, opts = {}) {
       const quiet = Boolean(opts && opts.quiet);
+      const activateNearMe = Boolean(opts && opts.activateNearMe);
       if (!quiet) {
         showToast("Detecting GPS location...", "info");
       }
@@ -4383,8 +4614,15 @@
           handleFinalError({ code: 2 }, "Received invalid GPS coordinates. Please select your city manually.");
           return;
         }
-        const detectedCity = await reverseGeocodeCity(lat, lng);
-        state.userCoords = { lat, lng, city: detectedCity };
+        const detectedCity = (await reverseGeocodeCity(lat, lng)) || "";
+        const placeName = detectedCity || "Current Location";
+        state.userCoords = { lat, lng, city: placeName };
+        if (activateNearMe) {
+          state.nearMeActive = true;
+          state.nearMeLabel = placeName;
+          const lbl = document.getElementById("currentLocationLabel");
+          if (lbl) lbl.textContent = placeName;
+        }
         if (detectedCity) {
           if (!quiet) showToast(`Location detected: ${detectedCity}`, "success");
         } else if (!quiet) {
@@ -4408,8 +4646,9 @@
             msg = "Location unavailable right now. Turn on GPS / Wi-Fi or choose your city manually.";
           }
         }
-        const isDenied = Boolean(err && (err.code === 1 || err.code === "PERMISSION_DENIED"));
-        showToast(msg, isDenied ? "error" : "warning");
+        if (!quiet) {
+          showToast(msg, "error");
+        }
         if (errCb) errCb(msg, err);
       };
 
@@ -4503,7 +4742,7 @@
           if (coords && coords.city) {
             document.getElementById("currentLocationLabel").textContent = coords.city;
           }
-        });
+        }, null, { activateNearMe: true });
       } catch (err) {
         showToast("GPS error: " + (err && err.message ? err.message : String(err)), "error");
       }
@@ -4764,7 +5003,7 @@
       let list = approved.filter(p => {
         if (state.filters.query) {
           const ql = state.filters.query.toLowerCase();
-          const hay = `${p.title || ""} ${p.description || ""} ${p.brand || ""} ${p.model || ""} ${p.category || ""} ${p.subcategory || ""} ${p.location || ""}`.toLowerCase();
+          const hay = `${p.title || ""} ${p.description || ""} ${p.brand || ""} ${p.model || ""} ${p.category || ""} ${p.subcategory || ""} ${p.locationName || ""} ${p.location || ""}`.toLowerCase();
           if (!hay.includes(ql)) return false;
         }
         if (state.filters.category) {
@@ -4774,13 +5013,20 @@
         if (state.filters.minPrice && Number(p.price) < Number(state.filters.minPrice)) return false;
         if (state.filters.maxPrice && Number(p.price) > Number(state.filters.maxPrice)) return false;
         if (state.filters.condition && p.condition !== state.filters.condition) return false;
-        const locFilter = state.filters.location || (state.selectedCity !== "All Cities" ? state.selectedCity : "");
-        if (locFilter && (p.location || "").toLowerCase() !== locFilter.toLowerCase()) return false;
+        const locFilter = state.filters.location || (!state.nearMeActive && state.selectedCity !== "All Cities" ? state.selectedCity : "");
+        if (locFilter) {
+          const target = locFilter.toLowerCase();
+          if (getProductDisplayLocation(p).toLowerCase() !== target && String(p.location || "").toLowerCase() !== target) return false;
+        }
+        if (!state.filters.location && state.nearMeActive && coords && hasValidCoords(p)) {
+          const dist25 = haversineKmExact(coords.lat, coords.lng, p.latitude, p.longitude);
+          if (dist25 !== null && dist25 > NEAR_ME_RADIUS_KM) return false;
+        }
         if (state.filters.onlyUrgent && !p.urgent) return false;
         if (state.filters.onlyFeatured && !p.featured) return false;
         if (state.filters.onlyLast24h && (p.createdAt || 0) < dayAgo) return false;
         if (state.filters.maxDistanceKm && coords && hasValidCoords(p)) {
-          const dist = haversineKm(coords.lat, coords.lng, p.latitude, p.longitude);
+          const dist = haversineKmExact(coords.lat, coords.lng, p.latitude, p.longitude);
           if (dist !== null && dist > Number(state.filters.maxDistanceKm)) return false;
         }
         return true;
@@ -4791,9 +5037,9 @@
         if (state.filters.sort === "price_asc") return (a.price || 0) - (b.price || 0);
         if (state.filters.sort === "price_desc") return (b.price || 0) - (a.price || 0);
         if (state.filters.sort === "popular") return (b.views || 0) - (a.views || 0);
-        if (state.filters.sort === "nearest" && coords) {
-          const dA = hasValidCoords(a) ? haversineKm(coords.lat, coords.lng, a.latitude, a.longitude) : 99999;
-          const dB = hasValidCoords(b) ? haversineKm(coords.lat, coords.lng, b.latitude, b.longitude) : 99999;
+        if ((state.filters.sort === "nearest" || state.nearMeActive) && coords) {
+          const dA = hasValidCoords(a) ? haversineKmExact(coords.lat, coords.lng, a.latitude, a.longitude) : 99999;
+          const dB = hasValidCoords(b) ? haversineKmExact(coords.lat, coords.lng, b.latitude, b.longitude) : 99999;
           return dA - dB;
         }
         return (b.createdAt || 0) - (a.createdAt || 0);
@@ -4924,9 +5170,10 @@
         const imgs = (Array.isArray(p.images) && p.images.length) ? p.images.map(safeImgUrl) : [FALLBACK_SVG];
         let imgIdx = 0;
 
+        const displayLoc = getProductDisplayLocation(p);
         let seller = {
           name: p.sellerName || "Seller",
-          city: p.location || "India",
+          city: displayLoc,
           photoURL: "",
           premiumSeller: Boolean(p.sellerPremium)
         };
@@ -4938,7 +5185,7 @@
         const hasDrop = p.previousPrice && Number(p.previousPrice) > Number(p.price);
         const activeCoords = getActiveCoords();
         const detailDist = activeCoords && hasValidCoords(p)
-          ? haversineKm(activeCoords.lat, activeCoords.lng, Number(p.latitude), Number(p.longitude))
+          ? haversineKmExact(activeCoords.lat, activeCoords.lng, Number(p.latitude), Number(p.longitude))
           : null;
         const detailDistText = formatDistanceLabel(detailDist, true);
 
@@ -4990,7 +5237,7 @@
             <div class="detail-location-head">
               <div>
                 <div style="font-weight:700;font-size:15px;"><i class="fa-solid fa-location-dot" style="color:var(--primary)"></i> Location</div>
-                <div style="font-size:13.5px;font-weight:600;margin-top:3px;">${escapeHtml(p.location || "India")}${detailDistText ? ` · <span style="color:var(--primary)">${escapeHtml(detailDistText)}</span>` : ""}</div>
+                <div style="font-size:13.5px;font-weight:600;margin-top:3px;">${escapeHtml(displayLoc)}${detailDistText ? ` · <span style="color:var(--primary)">${escapeHtml(detailDistText)}</span>` : ""}</div>
                 ${hasValidCoords(p) ? `<div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;">${p.locationPrecision === "exact" ? "Exact seller pin" : "Approximate area (~500 m radius)"}</div>` : ""}
               </div>
             </div>
@@ -5026,9 +5273,11 @@
                     ${escapeHtml(seller.name)}
                     ${seller.premiumSeller ? `<span class="badge badge-approved" style="font-size:9px;"><i class="fa-solid fa-crown"></i> Premium</span>` : ""}
                   </div>
-                  <div style="font-size:12px;color:var(--text-secondary);" id="detailSellerRating">
-                    <i class="fa-solid fa-star" style="color:var(--warning)"></i> New Seller
-                  </div>
+                  <button class="seller-rating-btn" id="detailSellerRating" type="button" aria-label="View seller reviews">
+                    <i class="fa-solid fa-star" style="color:var(--warning)"></i>
+                    <span id="detailSellerRatingText">New Seller</span>
+                    <i class="fa-solid fa-chevron-right seller-rating-chevron"></i>
+                  </button>
                 </div>
               </div>
               ${!isMine ? `<button class="btn btn-outline btn-sm" id="rateSellerBtn" type="button">Rate Seller</button>` : ""}
@@ -5174,6 +5423,9 @@
         });
 
         document.getElementById("detailShareBtn").addEventListener("click", () => shareProduct(p));
+        if (document.getElementById("detailSellerRating") && p.sellerId) {
+          document.getElementById("detailSellerRating").addEventListener("click", () => openReviewsPage(p.sellerId, seller.name));
+        }
         if (document.getElementById("detailReportBtn")) {
           document.getElementById("detailReportBtn").addEventListener("click", () => openReportModal("product", p.id, p.title, p.sellerId));
         }
@@ -5259,22 +5511,138 @@
       }
     }
 
+    function renderStarsHtml(ratingVal) {
+      const n = Math.max(0, Math.min(5, Math.round(Number(ratingVal) || 0)));
+      return Array.from({ length: 5 }, (_, idx) =>
+        `<i class="${idx < n ? "fa-solid" : "fa-regular"} fa-star"></i>`
+      ).join("");
+    }
+
+    async function openReviewsPage(sellerId, sellerName = "Seller") {
+      if (!sellerId) {
+        showToast("Seller reviews are unavailable.", "error");
+        return;
+      }
+      const isMine = Boolean(state.user && state.user.uid === sellerId);
+      const pageTitle = isMine ? "My Reviews" : "Reviews";
+
+      const renderReviewsContent = async () => {
+        if (!actionPageBodyEl) return;
+        actionPageBodyEl.innerHTML = `
+          <div class="empty-state">
+            <i class="fa-solid fa-spinner fa-spin" style="font-size:24px;color:var(--primary)"></i>
+            <p style="margin-top:10px;">Loading reviews...</p>
+          </div>
+        `;
+        try {
+          if (!state.firebaseReady || !state.db) {
+            throw new Error("Marketplace database is not ready yet.");
+          }
+          const snap = await get(ref(state.db, `reviews/${sellerId}`));
+          if (!actionFullPageEl || !actionFullPageEl.classList.contains("open")) return;
+          const raw = snap && snap.exists() ? (snap.val() || {}) : {};
+          const list = Object.entries(raw)
+            .map(([id, r]) => ({ id, ...(r || {}) }))
+            .filter(r => r && Number(r.rating) >= 1 && Number(r.rating) <= 5)
+            .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+
+          if (list.length === 0) {
+            actionPageBodyEl.innerHTML = `
+              <div class="empty-state">
+                <div class="empty-state-icon"><i class="fa-regular fa-star"></i></div>
+                <h3>No reviews yet</h3>
+                <p>${isMine
+                  ? "When buyers rate their experience with you, their reviews and ratings will appear here."
+                  : `${escapeHtml(sellerName || "This seller")} has not received any buyer reviews yet.`}</p>
+              </div>
+            `;
+            return;
+          }
+
+          const avg = list.reduce((sum, r) => sum + Number(r.rating || 0), 0) / list.length;
+          const countLabel = list.length === 1 ? "1 review" : `${list.length} reviews`;
+
+          actionPageBodyEl.innerHTML = `
+            <div class="reviews-summary-card">
+              <div class="reviews-summary-score">
+                <div class="reviews-summary-score-num">${escapeHtml(avg.toFixed(1))}</div>
+                <div class="review-stars-inline" aria-label="Average rating ${escapeHtml(avg.toFixed(1))} out of 5">
+                  ${renderStarsHtml(avg)}
+                </div>
+              </div>
+              <div style="min-width:0;flex:1;">
+                <div style="font-weight:800;font-size:15.5px;">${escapeHtml(isMine ? (state.userProfile?.name || sellerName || "Your Seller Rating") : (sellerName || "Seller"))}</div>
+                <div style="font-size:13px;color:var(--text-secondary);margin-top:2px;">Based on ${escapeHtml(countLabel)}</div>
+              </div>
+            </div>
+            <div>
+              ${list.map(r => `
+                <div class="review-item-card">
+                  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:6px;">
+                    <div style="min-width:0;">
+                      <div style="font-weight:700;font-size:14px;">${escapeHtml(r.reviewerName || "Buyer")}</div>
+                      <div class="review-stars-inline" style="margin-top:3px;">
+                        ${renderStarsHtml(r.rating)}
+                        <span style="margin-left:4px;font-weight:700;color:var(--text-secondary);">${escapeHtml(Number(r.rating).toFixed(1))}</span>
+                      </div>
+                    </div>
+                    <div style="font-size:11.5px;color:var(--text-secondary);white-space:nowrap;">
+                      ${escapeHtml(r.createdAt ? new Date(Number(r.createdAt)).toLocaleDateString() : "")}
+                    </div>
+                  </div>
+                  ${r.comment && String(r.comment).trim()
+                    ? `<p style="font-size:13.5px;color:var(--text);line-height:1.45;white-space:pre-line;">${escapeHtml(r.comment)}</p>`
+                    : `<p style="font-size:12.5px;color:var(--text-secondary);font-style:italic;">No written comment.</p>`}
+                </div>
+              `).join("")}
+            </div>
+          `;
+        } catch (err) {
+          if (!actionPageBodyEl) return;
+          actionPageBodyEl.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-state-icon"><i class="fa-solid fa-triangle-exclamation" style="color:var(--error)"></i></div>
+              <h3>Could not load reviews</h3>
+              <p>${escapeHtml(err && err.message ? err.message : "Please check your connection and try again.")}</p>
+              <button class="btn btn-primary btn-sm" id="retryLoadReviewsBtn" type="button">
+                <i class="fa-solid fa-arrows-rotate"></i> Retry
+              </button>
+            </div>
+          `;
+          const retryBtn = document.getElementById("retryLoadReviewsBtn");
+          if (retryBtn) retryBtn.addEventListener("click", renderReviewsContent);
+        }
+      };
+
+      openActionPage({
+        title: pageTitle,
+        bodyHtml: "",
+        onOpen: () => {
+          renderReviewsContent();
+        }
+      });
+    }
+
     async function refreshSellerRatingSummary(sellerId) {
       if (!sellerId || !state.db) return;
       try {
         const rSnap = await get(ref(state.db, `reviews/${sellerId}`)).catch(() => null);
         const ratingEl = document.getElementById("detailSellerRating");
         if (!ratingEl) return;
+        let label = "New Seller";
         if (rSnap && rSnap.exists()) {
           const reviews = Object.values(rSnap.val() || {}).filter(r => r && Number(r.rating) >= 1);
           if (reviews.length > 0) {
             const avgRating = (reviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / reviews.length).toFixed(1);
             const countLabel = reviews.length === 1 ? "1 review" : `${reviews.length} reviews`;
-            ratingEl.innerHTML = `<i class="fa-solid fa-star" style="color:var(--warning)"></i> ${escapeHtml(avgRating)} (${countLabel})`;
-            return;
+            label = `${avgRating} (${countLabel})`;
           }
         }
-        ratingEl.innerHTML = `<i class="fa-solid fa-star" style="color:var(--warning)"></i> New Seller`;
+        ratingEl.innerHTML = `
+          <i class="fa-solid fa-star" style="color:var(--warning)"></i>
+          <span id="detailSellerRatingText">${escapeHtml(label)}</span>
+          <i class="fa-solid fa-chevron-right seller-rating-chevron"></i>
+        `;
       } catch {}
     }
 
@@ -5285,7 +5653,7 @@
         }
         const title = String(p.title || "ReStore Listing").trim();
         const priceText = formatPrice(p.price || 0);
-        const city = String(p.location || "India").trim();
+        const city = getProductDisplayLocation(p);
         const shareUrl = `https://devilbhai2020-cmd.github.io/ReStore/?product=${encodeURIComponent(p.id)}`;
         const shareBody = `${title} - ${priceText} in ${city}\n${shareUrl}`;
 
@@ -5936,11 +6304,13 @@
         (coords) => {
           state.sellCoords = coords;
           state.sellCoordsIsExact = true;
-          const cityPart = coords.city ? ` · ${coords.city}` : "";
+          const detectedName = String(coords?.city || "").trim();
+          state.sellDetectedLocationName = detectedName;
+          const cityPart = detectedName ? ` · ${detectedName}` : "";
           document.getElementById("sellGpsStatus").textContent = `GPS Attached${cityPart}`;
-          if (coords.city) {
-            ensureCityOption(document.getElementById("sellLocation"), coords.city);
-            if (hintEl) hintEl.textContent = `Detected city: ${coords.city}. Location saved using your privacy setting below.`;
+          if (detectedName) {
+            ensureCityOption(document.getElementById("sellLocation"), detectedName);
+            if (hintEl) hintEl.textContent = `Detected city: ${detectedName} (you can change Location / City above). Coordinates follow your privacy setting below.`;
           } else if (hintEl) {
             hintEl.textContent = `GPS attached. Please verify your city above.`;
           }
@@ -6067,15 +6437,18 @@
       document.getElementById("sellBrand").value = p.brand || "";
       document.getElementById("sellModel").value = p.model || "";
       document.getElementById("sellDescription").value = p.description || "";
-      ensureCityOption(document.getElementById("sellLocation"), p.location || "Mumbai");
+      ensureCityOption(document.getElementById("sellLocation"), p.location || p.locationName || "Mumbai");
       setLocationPrecision(p.locationPrecision === "exact" ? "exact" : "approximate");
 
-      if (p.latitude != null && p.longitude != null) {
-        state.sellCoords = { lat: Number(p.latitude), lng: Number(p.longitude), city: p.location || "" };
+      if (hasValidCoords(p)) {
+        const savedLocName = String(p.locationName || p.location || "").trim();
+        state.sellCoords = { lat: Number(p.latitude), lng: Number(p.longitude), city: savedLocName };
+        state.sellDetectedLocationName = String(p.locationName || "").trim();
         state.sellCoordsIsExact = p.locationPrecision === "exact";
-        document.getElementById("sellGpsStatus").textContent = `GPS Attached · ${p.location || "Saved"}`;
+        document.getElementById("sellGpsStatus").textContent = `GPS Attached · ${savedLocName || "Saved"}`;
       } else {
         state.sellCoords = null;
+        state.sellDetectedLocationName = "";
         state.sellCoordsIsExact = true;
       }
 
@@ -6106,6 +6479,7 @@
       setUploadError("");
       setLocationPrecision("approximate");
       state.sellCoords = null;
+      state.sellDetectedLocationName = "";
       state.sellCoordsIsExact = true;
       document.getElementById("sellGpsStatus").textContent = I18N[state.lang].attachGps;
       const hintEl = document.getElementById("sellGpsHint");
@@ -6186,7 +6560,7 @@
 
       const locationPrecision = document.getElementById("sellLocationPrecision")?.value === "exact" ? "exact" : "approximate";
 
-      // Always ensure finite latitude, longitude & non-empty city on every new/updated listing
+      // Always ensure finite latitude, longitude, non-empty location & matching locationName
       let finalCity = String(location || state.sellCoords?.city || state.userCoords?.city || state.userProfile?.city || "Mumbai").trim() || "Mumbai";
       let lat = state.sellCoords && Number.isFinite(Number(state.sellCoords.lat)) && (Number(state.sellCoords.lat) !== 0 || Number(state.sellCoords.lng) !== 0)
         ? Number(state.sellCoords.lat)
@@ -6195,6 +6569,7 @@
         ? Number(state.sellCoords.lng)
         : null;
       let usedExactSource = Boolean(state.sellCoordsIsExact);
+      let resolvedLocationName = String(state.sellDetectedLocationName || state.sellCoords?.city || "").trim();
 
       if ((lat === null || lng === null) && state.userCoords && Number.isFinite(Number(state.userCoords.lat)) && Number.isFinite(Number(state.userCoords.lng))) {
         const userCity = String(state.userCoords.city || "").trim().toLowerCase();
@@ -6202,6 +6577,7 @@
           lat = Number(state.userCoords.lat);
           lng = Number(state.userCoords.lng);
           usedExactSource = true;
+          resolvedLocationName = String(state.userCoords.city || finalCity).trim();
         }
       }
 
@@ -6211,16 +6587,23 @@
           lat = resolved.lat;
           lng = resolved.lng;
           usedExactSource = true;
+          resolvedLocationName = String(resolved.city || finalCity).trim();
         } else if (state.userCoords && Number.isFinite(Number(state.userCoords.lat)) && Number.isFinite(Number(state.userCoords.lng))) {
           lat = Number(state.userCoords.lat);
           lng = Number(state.userCoords.lng);
           usedExactSource = true;
+          resolvedLocationName = String(state.userCoords.city || finalCity).trim();
         } else {
           // Final guaranteed fallback (Mumbai city center) so new listings always carry valid coordinates
           lat = 19.0760;
           lng = 72.8777;
           usedExactSource = true;
+          resolvedLocationName = "Mumbai";
         }
+      }
+
+      if (!resolvedLocationName) {
+        resolvedLocationName = finalCity;
       }
 
       // Compute approximate privacy offset ONCE at publish time (not recalculated on view)
@@ -6237,6 +6620,7 @@
           const updates = {
             title, category, subcategory, price, condition, brand, model, description,
             location: finalCity,
+            locationName: resolvedLocationName,
             images: rawUrls, latitude: lat, longitude: lng, locationPrecision,
             updatedAt: Date.now()
           };
@@ -6247,7 +6631,7 @@
               type: "price_drop",
               productId: editId,
               title: `Price Drop: ${title}`,
-              message: `Dropped from ${formatPrice(prev.price)} to ${formatPrice(price)} in ${finalCity}`,
+              message: `Dropped from ${formatPrice(prev.price)} to ${formatPrice(price)} in ${resolvedLocationName}`,
               createdAt: Date.now()
             }).catch(() => {});
           }
@@ -6261,7 +6645,9 @@
             sellerName: state.userProfile?.name || "Seller",
             sellerPremium: Boolean(state.userProfile?.premiumSeller),
             title, category, subcategory, price, condition, brand, model, description,
-            images: rawUrls, location: finalCity,
+            images: rawUrls,
+            location: finalCity,
+            locationName: resolvedLocationName,
             latitude: lat, longitude: lng, locationPrecision,
             status: initialStatus,
             featured: false,
@@ -7607,6 +7993,10 @@
       if (state.profileTab === "menu") {
         tabBody = `
           <div class="menu-list">
+            <button class="menu-row" id="menuMyReviewsBtn" type="button">
+              <div class="menu-row-left"><div class="menu-icon"><i class="fa-solid fa-star"></i></div><span>My Reviews</span></div>
+              <i class="fa-solid fa-chevron-right" style="color:var(--text-secondary)"></i>
+            </button>
             <button class="menu-row" id="menuLangBtn" type="button">
               <div class="menu-row-left"><div class="menu-icon"><i class="fa-solid fa-language"></i></div><span>Language: ${state.lang === "hi" ? "हिन्दी (Hindi)" : "English"}</span></div>
               <i class="fa-solid fa-chevron-right" style="color:var(--text-secondary)"></i>
@@ -7692,6 +8082,12 @@
           try { window.AndroidBridge?.clearGoogleCredentialState?.(); } catch {}
           await signOut(state.auth);
           showToast("Logged out safely.", "info");
+        });
+      }
+      if (document.getElementById("menuMyReviewsBtn")) {
+        document.getElementById("menuMyReviewsBtn").addEventListener("click", () => {
+          if (!requireAuth("Please login to view your reviews.")) return;
+          openReviewsPage(state.user.uid, p.name || state.user.displayName || "My Reviews");
         });
       }
       if (document.getElementById("menuLangBtn")) document.getElementById("menuLangBtn").addEventListener("click", () => document.getElementById("langToggleBtn").click());

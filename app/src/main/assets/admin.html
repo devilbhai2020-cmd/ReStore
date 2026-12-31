@@ -234,6 +234,47 @@
       align-items: center;
       gap: 12px;
     }
+    .stat-card-btn {
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+      color: inherit;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+    }
+    .stat-card-btn:hover {
+      border-color: var(--primary);
+      box-shadow: 0 6px 18px rgba(32, 185, 130, 0.14);
+    }
+    .stat-card-btn:active {
+      transform: scale(0.985);
+    }
+    .stat-chevron {
+      margin-left: auto;
+      color: var(--text-secondary);
+      font-size: 13px;
+      flex-shrink: 0;
+      transition: transform 0.15s ease, color 0.15s ease;
+    }
+    .stat-card-btn:hover .stat-chevron {
+      color: var(--primary);
+      transform: translateX(2px);
+    }
+    .filter-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: var(--primary-soft);
+      border: 1px solid rgba(32, 185, 130, 0.28);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--primary-dark);
+    }
     .stat-icon {
       width: 44px;
       height: 44px;
@@ -682,6 +723,7 @@
       theme: localStorage.getItem(STORAGE_KEYS.THEME) || "light",
       productFilter: "all",
       productQuery: "",
+      userFilter: "all",
       userQuery: "",
       reportFilter: "open",
       users: [],
@@ -808,15 +850,24 @@
       sidebarBackdrop.classList.remove("open");
     });
 
-    document.querySelectorAll(".side-link").forEach(btn => {
-      btn.addEventListener("click", () => {
-        state.section = btn.dataset.sec;
-        document.querySelectorAll(".side-link").forEach(b => b.classList.toggle("active", b === btn));
-        document.getElementById("sectionHeading").textContent = btn.textContent.replace(/\d+$/, "").trim();
-        sidebar.classList.remove("open");
-        sidebarBackdrop.classList.remove("open");
-        renderCurrentSection();
+    function navigateToSection(sec) {
+      state.section = sec || "dashboard";
+      let headingText = "Dashboard";
+      document.querySelectorAll(".side-link").forEach(b => {
+        const isMatch = b.dataset.sec === state.section;
+        b.classList.toggle("active", isMatch);
+        if (isMatch) {
+          headingText = b.textContent.replace(/\d+$/, "").trim();
+        }
       });
+      document.getElementById("sectionHeading").textContent = headingText;
+      sidebar.classList.remove("open");
+      sidebarBackdrop.classList.remove("open");
+      renderCurrentSection();
+    }
+
+    document.querySelectorAll(".side-link").forEach(btn => {
+      btn.addEventListener("click", () => navigateToSection(btn.dataset.sec));
     });
 
     /* =========================================================
@@ -1077,26 +1128,58 @@
        ========================================================= */
     function renderDashboard(el) {
       const totalUsers = state.users.length;
-      const blockedUsers = state.users.filter(u => u.blocked).length;
+      const blockedUsers = state.users.filter(u => Boolean(u.blocked)).length;
       const totalProducts = state.products.length;
-      const activeAds = state.products.filter(p => p.status === "approved").length;
+      const activeAds = state.products.filter(p => p.status === "approved" || p.status === "active").length;
       const pendingAds = state.products.filter(p => p.status === "pending").length;
       const soldProducts = state.products.filter(p => p.status === "sold").length;
-      const featuredAds = state.products.filter(p => p.featured).length;
+      const featuredAds = state.products.filter(p => Boolean(p.featured)).length;
       const reportedAds = state.reports.filter(r => r.status === "open").length;
 
       const pendingList = state.products.filter(p => p.status === "pending").slice(0, 5);
 
       el.innerHTML = `
         <div class="stats-grid">
-          <div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-users"></i></div><div><div class="stat-val">${totalUsers}</div><div class="stat-lbl">Total Users</div></div></div>
-          <div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-box"></i></div><div><div class="stat-val">${totalProducts}</div><div class="stat-lbl">Total Products</div></div></div>
-          <div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-circle-check"></i></div><div><div class="stat-val">${activeAds}</div><div class="stat-lbl">Active Ads</div></div></div>
-          <div class="stat-card"><div class="stat-icon" style="background:rgba(245,166,35,0.16);color:var(--warning)"><i class="fa-solid fa-hourglass-half"></i></div><div><div class="stat-val">${pendingAds}</div><div class="stat-lbl">Pending Ads</div></div></div>
-          <div class="stat-card"><div class="stat-icon" style="background:rgba(32,37,43,0.1);color:var(--text)"><i class="fa-solid fa-handshake"></i></div><div><div class="stat-val">${soldProducts}</div><div class="stat-lbl">Sold Products</div></div></div>
-          <div class="stat-card"><div class="stat-icon" style="background:rgba(245,166,35,0.16);color:var(--warning)"><i class="fa-solid fa-star"></i></div><div><div class="stat-val">${featuredAds}</div><div class="stat-lbl">Featured Ads</div></div></div>
-          <div class="stat-card"><div class="stat-icon" style="background:rgba(231,76,60,0.14);color:var(--error)"><i class="fa-solid fa-flag"></i></div><div><div class="stat-val">${reportedAds}</div><div class="stat-lbl">Open Reports</div></div></div>
-          <div class="stat-card"><div class="stat-icon" style="background:rgba(231,76,60,0.14);color:var(--error)"><i class="fa-solid fa-user-slash"></i></div><div><div class="stat-val">${blockedUsers}</div><div class="stat-lbl">Blocked Users</div></div></div>
+          <button type="button" class="stat-card stat-card-btn" id="dashCardTotalUsers" data-target-sec="users" data-target-filter="all">
+            <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
+            <div><div class="stat-val">${totalUsers}</div><div class="stat-lbl">Total Users</div></div>
+            <i class="fa-solid fa-chevron-right stat-chevron" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="stat-card stat-card-btn" id="dashCardTotalProducts" data-target-sec="products" data-target-filter="all">
+            <div class="stat-icon"><i class="fa-solid fa-box"></i></div>
+            <div><div class="stat-val">${totalProducts}</div><div class="stat-lbl">Total Products</div></div>
+            <i class="fa-solid fa-chevron-right stat-chevron" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="stat-card stat-card-btn" id="dashCardActiveAds" data-target-sec="products" data-target-filter="approved">
+            <div class="stat-icon"><i class="fa-solid fa-circle-check"></i></div>
+            <div><div class="stat-val">${activeAds}</div><div class="stat-lbl">Active Ads</div></div>
+            <i class="fa-solid fa-chevron-right stat-chevron" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="stat-card stat-card-btn" id="dashCardPendingAds" data-target-sec="products" data-target-filter="pending">
+            <div class="stat-icon" style="background:rgba(245,166,35,0.16);color:var(--warning)"><i class="fa-solid fa-hourglass-half"></i></div>
+            <div><div class="stat-val">${pendingAds}</div><div class="stat-lbl">Pending Ads</div></div>
+            <i class="fa-solid fa-chevron-right stat-chevron" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="stat-card stat-card-btn" id="dashCardSoldProducts" data-target-sec="products" data-target-filter="sold">
+            <div class="stat-icon" style="background:rgba(32,37,43,0.1);color:var(--text)"><i class="fa-solid fa-handshake"></i></div>
+            <div><div class="stat-val">${soldProducts}</div><div class="stat-lbl">Sold Products</div></div>
+            <i class="fa-solid fa-chevron-right stat-chevron" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="stat-card stat-card-btn" id="dashCardFeaturedAds" data-target-sec="products" data-target-filter="featured">
+            <div class="stat-icon" style="background:rgba(245,166,35,0.16);color:var(--warning)"><i class="fa-solid fa-star"></i></div>
+            <div><div class="stat-val">${featuredAds}</div><div class="stat-lbl">Featured Ads</div></div>
+            <i class="fa-solid fa-chevron-right stat-chevron" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="stat-card stat-card-btn" id="dashCardOpenReports" data-target-sec="reports" data-target-filter="open">
+            <div class="stat-icon" style="background:rgba(231,76,60,0.14);color:var(--error)"><i class="fa-solid fa-flag"></i></div>
+            <div><div class="stat-val">${reportedAds}</div><div class="stat-lbl">Open Reports</div></div>
+            <i class="fa-solid fa-chevron-right stat-chevron" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="stat-card stat-card-btn" id="dashCardBlockedUsers" data-target-sec="users" data-target-filter="blocked">
+            <div class="stat-icon" style="background:rgba(231,76,60,0.14);color:var(--error)"><i class="fa-solid fa-user-slash"></i></div>
+            <div><div class="stat-val">${blockedUsers}</div><div class="stat-lbl">Blocked Users</div></div>
+            <i class="fa-solid fa-chevron-right stat-chevron" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="panel-card">
@@ -1110,7 +1193,7 @@
                 <img class="item-thumb" src="${safeImgUrl(p.images?.[0])}" onerror="this.src='${FALLBACK_SVG}'" />
                 <div style="min-width:0;">
                   <div style="font-weight:700;">${escapeHtml(p.title)}</div>
-                  <div style="font-size:12.5px;color:var(--text-secondary);">${formatPrice(p.price)} · ${escapeHtml(p.location || "")} · by ${escapeHtml(p.sellerName || "User")}</div>
+                  <div style="font-size:12.5px;color:var(--text-secondary);">${formatPrice(p.price)} · ${escapeHtml(p.locationName || p.location || "")} · by ${escapeHtml(p.sellerName || "User")}</div>
                 </div>
               </div>
               <div class="item-actions">
@@ -1122,9 +1205,27 @@
         </div>
       `;
 
+      el.querySelectorAll(".stat-card-btn").forEach(card => {
+        card.addEventListener("click", () => {
+          const sec = card.dataset.targetSec;
+          const flt = card.dataset.targetFilter || "all";
+          if (sec === "users") {
+            state.userFilter = flt;
+            state.userQuery = "";
+          } else if (sec === "products") {
+            state.productFilter = flt;
+            state.productQuery = "";
+          } else if (sec === "reports") {
+            state.reportFilter = flt;
+          }
+          navigateToSection(sec);
+        });
+      });
+
       document.getElementById("dashGoProducts").addEventListener("click", () => {
         state.productFilter = "pending";
-        document.querySelector('.side-link[data-sec="products"]').click();
+        state.productQuery = "";
+        navigateToSection("products");
       });
       el.querySelectorAll(".dash-approve").forEach(b => b.addEventListener("click", () => updateProductStatus(b.dataset.id, "approved")));
       el.querySelectorAll(".dash-reject").forEach(b => b.addEventListener("click", () => promptRejectProduct(b.dataset.id)));
@@ -1133,26 +1234,45 @@
     /* =========================================================
        2. PRODUCT MANAGEMENT
        ========================================================= */
+    const PRODUCT_FILTER_LABELS = {
+      all: "All Products",
+      pending: "Pending Ads",
+      approved: "Active Ads (Approved)",
+      rejected: "Rejected Ads",
+      sold: "Sold Products",
+      featured: "Featured Ads",
+      urgent: "Urgent Ads"
+    };
+
     function renderProductsSection(el) {
       const filters = ["all", "pending", "approved", "rejected", "sold", "featured", "urgent"];
       const filtered = state.products.filter(p => {
         if (state.productFilter === "featured" && !p.featured) return false;
         else if (state.productFilter === "urgent" && !p.urgent) return false;
-        else if (!["all", "featured", "urgent"].includes(state.productFilter) && p.status !== state.productFilter) return false;
+        else if (state.productFilter === "approved" && !(p.status === "approved" || p.status === "active")) return false;
+        else if (!["all", "featured", "urgent", "approved"].includes(state.productFilter) && p.status !== state.productFilter) return false;
 
         if (state.productQuery) {
           const q = state.productQuery.toLowerCase();
-          return `${p.title || ""} ${p.sellerName || ""} ${p.location || ""} ${p.category || ""}`.toLowerCase().includes(q);
+          return `${p.title || ""} ${p.sellerName || ""} ${p.locationName || ""} ${p.location || ""} ${p.category || ""}`.toLowerCase().includes(q);
         }
         return true;
       });
+      const activeFilterLabel = PRODUCT_FILTER_LABELS[state.productFilter] || "All Products";
+      const hasActiveProdFilter = state.productFilter !== "all" || Boolean(state.productQuery);
 
       el.innerHTML = `
         <div class="panel-card">
           <div class="panel-header">
-            <h3 class="panel-title">Product Moderation (${filtered.length})</h3>
+            <h3 class="panel-title">Products — ${escapeHtml(activeFilterLabel)} (${filtered.length})</h3>
             <input class="form-control" id="admProdSearch" style="max-width:260px;" placeholder="Search products or seller..." value="${escapeHtml(state.productQuery)}" />
           </div>
+          ${hasActiveProdFilter ? `
+            <div class="filter-banner">
+              <span><i class="fa-solid fa-filter"></i> Filter: ${escapeHtml(activeFilterLabel)}${state.productQuery ? ` · Search: "${escapeHtml(state.productQuery)}"` : ""}</span>
+              <button class="btn btn-outline btn-sm" id="clearProdFilterBtn" type="button"><i class="fa-solid fa-xmark"></i> Clear filter</button>
+            </div>
+          ` : ""}
           <div class="tab-bar">
             ${filters.map(f => `<button class="tab-pill prod-flt-btn ${state.productFilter === f ? "active" : ""}" data-f="${f}" type="button">${f.toUpperCase()}</button>`).join("")}
           </div>
@@ -1168,11 +1288,11 @@
                       ${p.urgent ? `<span class="badge badge-urgent">Urgent</span>` : ""}
                     </div>
                     <div style="font-weight:700;">${escapeHtml(p.title)}</div>
-                    <div style="font-size:12.5px;color:var(--text-secondary);">${formatPrice(p.price)} · ${escapeHtml(p.category)} · ${escapeHtml(p.location || "")} · Seller: ${escapeHtml(p.sellerName || p.sellerId)}</div>
+                    <div style="font-size:12.5px;color:var(--text-secondary);">${formatPrice(p.price)} · ${escapeHtml(p.category)} · ${escapeHtml(p.locationName || p.location || "")} · Seller: ${escapeHtml(p.sellerName || p.sellerId)}</div>
                   </div>
                 </div>
                 <div class="item-actions">
-                  ${p.status !== "approved" ? `<button class="btn btn-primary btn-sm p-approve" data-id="${escapeHtml(p.id)}" type="button">Approve</button>` : ""}
+                  ${p.status !== "approved" && p.status !== "active" ? `<button class="btn btn-primary btn-sm p-approve" data-id="${escapeHtml(p.id)}" type="button">Approve</button>` : ""}
                   ${p.status !== "rejected" ? `<button class="btn btn-outline btn-sm p-reject" data-id="${escapeHtml(p.id)}" type="button" style="color:var(--error)">Reject</button>` : ""}
                   <button class="btn btn-outline btn-sm p-feat" data-id="${escapeHtml(p.id)}" type="button">${p.featured ? "Unfeature" : "Feature"}</button>
                   <button class="btn btn-outline btn-sm p-urg" data-id="${escapeHtml(p.id)}" type="button">${p.urgent ? "Un-urgent" : "Urgent"}</button>
@@ -1185,6 +1305,13 @@
         </div>
       `;
 
+      if (document.getElementById("clearProdFilterBtn")) {
+        document.getElementById("clearProdFilterBtn").addEventListener("click", () => {
+          state.productFilter = "all";
+          state.productQuery = "";
+          renderProductsSection(el);
+        });
+      }
       document.getElementById("admProdSearch").addEventListener("input", (e) => {
         state.productQuery = e.target.value;
         renderProductsSection(el);
@@ -1323,18 +1450,38 @@
     /* =========================================================
        3. USER MANAGEMENT
        ========================================================= */
+    const USER_FILTER_LABELS = {
+      all: "All Users",
+      active: "Active Users",
+      blocked: "Blocked Users Only"
+    };
+
     function renderUsersSection(el) {
+      const filters = ["all", "active", "blocked"];
       const filtered = state.users.filter(u => {
+        if (state.userFilter === "blocked" && !u.blocked) return false;
+        if (state.userFilter === "active" && u.blocked) return false;
         if (!state.userQuery) return true;
         const q = state.userQuery.toLowerCase();
         return `${u.name || ""} ${u.email || ""} ${u.phone || ""} ${u.city || ""}`.toLowerCase().includes(q);
       });
+      const activeUserFilterLabel = USER_FILTER_LABELS[state.userFilter] || "All Users";
+      const hasActiveUserFilter = state.userFilter !== "all" || Boolean(state.userQuery);
 
       el.innerHTML = `
         <div class="panel-card">
           <div class="panel-header">
-            <h3 class="panel-title">Users (${filtered.length})</h3>
+            <h3 class="panel-title">Users — ${escapeHtml(activeUserFilterLabel)} (${filtered.length})</h3>
             <input class="form-control" id="admUserSearch" style="max-width:260px;" placeholder="Search name, email, city..." value="${escapeHtml(state.userQuery)}" />
+          </div>
+          ${hasActiveUserFilter ? `
+            <div class="filter-banner">
+              <span><i class="fa-solid fa-filter"></i> Filter: ${escapeHtml(activeUserFilterLabel)}${state.userQuery ? ` · Search: "${escapeHtml(state.userQuery)}"` : ""}</span>
+              <button class="btn btn-outline btn-sm" id="clearUserFilterBtn" type="button"><i class="fa-solid fa-xmark"></i> Clear filter</button>
+            </div>
+          ` : ""}
+          <div class="tab-bar">
+            ${filters.map(f => `<button class="tab-pill usr-flt-btn ${state.userFilter === f ? "active" : ""}" data-f="${f}" type="button">${f.toUpperCase()}</button>`).join("")}
           </div>
           ${filtered.length === 0 ? `<div class="empty-state">No users found.</div>` : filtered.map(u => `
             <div class="item-row horizontal">
@@ -1360,6 +1507,17 @@
         </div>
       `;
 
+      if (document.getElementById("clearUserFilterBtn")) {
+        document.getElementById("clearUserFilterBtn").addEventListener("click", () => {
+          state.userFilter = "all";
+          state.userQuery = "";
+          renderUsersSection(el);
+        });
+      }
+      el.querySelectorAll(".usr-flt-btn").forEach(b => b.addEventListener("click", () => {
+        state.userFilter = b.dataset.f;
+        renderUsersSection(el);
+      }));
       document.getElementById("admUserSearch").addEventListener("input", (e) => {
         state.userQuery = e.target.value;
         renderUsersSection(el);
@@ -1642,13 +1800,28 @@
     /* =========================================================
        6. REPORT MANAGEMENT
        ========================================================= */
+    const REPORT_FILTER_LABELS = {
+      open: "Open Reports Only",
+      resolved: "Resolved Reports",
+      dismissed: "Dismissed Reports",
+      all: "All Reports"
+    };
+
     function renderReportsSection(el) {
       const list = state.reports.filter(r => state.reportFilter === "all" || r.status === state.reportFilter);
+      const activeReportLabel = REPORT_FILTER_LABELS[state.reportFilter] || "All Reports";
+      const hasActiveReportFilter = state.reportFilter !== "all";
       el.innerHTML = `
         <div class="panel-card">
           <div class="panel-header">
-            <h3 class="panel-title">User &amp; Product Reports (${list.length})</h3>
+            <h3 class="panel-title">Reports — ${escapeHtml(activeReportLabel)} (${list.length})</h3>
           </div>
+          ${hasActiveReportFilter ? `
+            <div class="filter-banner">
+              <span><i class="fa-solid fa-filter"></i> Filter: ${escapeHtml(activeReportLabel)}</span>
+              <button class="btn btn-outline btn-sm" id="clearReportFilterBtn" type="button"><i class="fa-solid fa-xmark"></i> Clear filter</button>
+            </div>
+          ` : ""}
           <div class="tab-bar">
             ${["open", "resolved", "dismissed", "all"].map(f => `<button class="tab-pill rep-flt ${state.reportFilter === f ? "active" : ""}" data-f="${f}" type="button">${f.toUpperCase()}</button>`).join("")}
           </div>
@@ -1673,6 +1846,12 @@
         </div>
       `;
 
+      if (document.getElementById("clearReportFilterBtn")) {
+        document.getElementById("clearReportFilterBtn").addEventListener("click", () => {
+          state.reportFilter = "all";
+          renderReportsSection(el);
+        });
+      }
       el.querySelectorAll(".rep-flt").forEach(b => b.addEventListener("click", () => { state.reportFilter = b.dataset.f; renderReportsSection(el); }));
       el.querySelectorAll(".rep-rej-prod").forEach(b => b.addEventListener("click", async () => {
         await updateProductStatus(b.dataset.pid, "rejected", "Removed due to user report");

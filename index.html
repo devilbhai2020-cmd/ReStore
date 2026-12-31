@@ -2078,6 +2078,90 @@
       font-size: 12.5px;
     }
 
+    /* Owner Ad Performance & My Ads Metrics */
+    .myad-card {
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .myad-card:active {
+      border-color: var(--primary);
+    }
+    .myad-metrics-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+    .myad-metric-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .myad-metric-pill i {
+      color: var(--primary);
+      font-size: 11px;
+    }
+    .ad-perf-card {
+      padding: 14px;
+      border-color: rgba(32, 185, 130, 0.35);
+      background: linear-gradient(180deg, rgba(32, 185, 130, 0.06) 0%, var(--card) 100%);
+    }
+    .ad-perf-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14.5px;
+      margin-bottom: 10px;
+    }
+    .ad-perf-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+    }
+    .ad-perf-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 360px) {
+      .ad-perf-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    .ad-perf-stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .ad-perf-val {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.15;
+    }
+    .ad-perf-lbl {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+      font-weight: 500;
+    }
+
     /* Toast */
     .toast-stack {
       position: fixed;
@@ -2668,7 +2752,9 @@
       CITY: "rebuy_selected_city",
       RECENT_SEARCHES: "rebuy_recent_searches",
       RECENT_VIEWED: "rebuy_recent_viewed",
-      PRODUCTS_CACHE: "rebuy_cached_products"
+      PRODUCTS_CACHE: "rebuy_cached_products",
+      GUEST_VIEWER_ID: "rebuy_guest_viewer_id",
+      DAILY_VIEWS: "rebuy_daily_views"
     };
 
     const INITIAL_CITIES = [
@@ -2856,6 +2942,7 @@
       alerts: [],
       chats: [],
       chatsMap: {},
+      adMetricsCache: {},
       transactions: [],
       blockedMap: {},
       loadingProducts: true,
@@ -3744,6 +3831,7 @@
           state.notifications = [];
           state.chats = [];
           state.chatsMap = {};
+          state.adMetricsCache = {};
           state.transactions = [];
           state.blockedMap = {};
 
@@ -3756,6 +3844,8 @@
           hideSplashScreen();
           updateInboxBadge();
           updateSellAuthState();
+          renderHomeFeeds();
+          if (state.activeNav === "search") renderSearchResults();
           if (state.activeNav === "profile") renderProfileView();
           if (state.activeNav === "notifications") renderNotificationsView();
         }, (err) => {
@@ -3955,6 +4045,7 @@
       state.chats = Object.values(state.chatsMap).sort((a, b) => (b.lastMessageAt || 0) - (a.lastMessageAt || 0));
       updateInboxBadge();
       if (state.activeNav === "notifications") renderNotificationsView();
+      if (state.activeNav === "profile" && state.profileTab === "myads") renderProfileView();
     }
 
     function attachUserListeners(uid) {
@@ -4223,8 +4314,14 @@
       renderHomeFeeds();
     });
 
+    function isBuyerVisibleProduct(p) {
+      if (!p || p.status !== "approved") return false;
+      if (state.user && state.user.uid && p.sellerId === state.user.uid) return false;
+      return true;
+    }
+
     function getApprovedProducts() {
-      return state.products.filter(p => p.status === "approved");
+      return state.products.filter(isBuyerVisibleProduct);
     }
 
     const NEAR_ME_RADIUS_KM = 25;
@@ -5036,7 +5133,11 @@
       list.sort((a, b) => {
         if (state.filters.sort === "price_asc") return (a.price || 0) - (b.price || 0);
         if (state.filters.sort === "price_desc") return (b.price || 0) - (a.price || 0);
-        if (state.filters.sort === "popular") return (b.views || 0) - (a.views || 0);
+        if (state.filters.sort === "popular") {
+          const viewsB = state.adMetricsCache[b.id]?.views ?? Number(b.views || 0);
+          const viewsA = state.adMetricsCache[a.id]?.views ?? Number(a.views || 0);
+          return viewsB - viewsA;
+        }
         if ((state.filters.sort === "nearest" || state.nearMeActive) && coords) {
           const dA = hasValidCoords(a) ? haversineKmExact(coords.lat, coords.lng, a.latitude, a.longitude) : 99999;
           const dB = hasValidCoords(b) ? haversineKmExact(coords.lat, coords.lng, b.latitude, b.longitude) : 99999;
@@ -5071,10 +5172,144 @@
        11. PRODUCT DETAILS, ANALYTICS, REVIEWS, REPORT & SHARE
        ========================================================= */
     function recordRecentlyViewed(productId) {
+      const prod = state.productsMap[productId];
+      if (prod && state.user && state.user.uid && prod.sellerId === state.user.uid) return;
       let list = [];
       try { list = JSON.parse(localStorage.getItem(STORAGE_KEYS.RECENT_VIEWED) || "[]"); } catch {}
       list = [productId, ...list.filter(id => id !== productId)].slice(0, 20);
       localStorage.setItem(STORAGE_KEYS.RECENT_VIEWED, JSON.stringify(list));
+    }
+
+    function getTodayDateKey() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function getOrCreateGuestViewerId() {
+      try {
+        let gid = localStorage.getItem(STORAGE_KEYS.GUEST_VIEWER_ID) || "";
+        if (/^guest_[a-zA-Z0-9_-]{8,64}$/.test(gid)) return gid;
+        const rand = (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function")
+          ? crypto.randomUUID().replace(/-/g, "")
+          : (Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
+        gid = `guest_${rand}`.slice(0, 48);
+        localStorage.setItem(STORAGE_KEYS.GUEST_VIEWER_ID, gid);
+        return gid;
+      } catch {
+        return `guest_${Date.now().toString(36)}fallback`;
+      }
+    }
+
+    function getActiveViewerKey() {
+      if (state.user && state.user.uid) return state.user.uid;
+      return getOrCreateGuestViewerId();
+    }
+
+    function hasLocalDailyView(productId, viewerKey, dateKey) {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.DAILY_VIEWS) || "{}");
+        return Boolean(raw && raw[`${productId}:${viewerKey}`] === dateKey);
+      } catch {
+        return false;
+      }
+    }
+
+    function markLocalDailyView(productId, viewerKey, dateKey) {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.DAILY_VIEWS) || "{}");
+        const cleaned = {};
+        if (raw && typeof raw === "object") {
+          for (const [k, v] of Object.entries(raw)) {
+            if (v === dateKey) cleaned[k] = v;
+          }
+        }
+        cleaned[`${productId}:${viewerKey}`] = dateKey;
+        localStorage.setItem(STORAGE_KEYS.DAILY_VIEWS, JSON.stringify(cleaned));
+      } catch {}
+    }
+
+    async function recordDailyProductView(product) {
+      if (!product || !product.id || !state.firebaseReady || !state.db) return false;
+      if (state.user && state.user.uid && product.sellerId === state.user.uid) return false;
+      if (state.isBlocked) return false;
+
+      const viewerKey = getActiveViewerKey();
+      const dateKey = getTodayDateKey();
+      if (hasLocalDailyView(product.id, viewerKey, dateKey)) {
+        return false;
+      }
+
+      try {
+        await set(ref(state.db, `views/${product.id}/${viewerKey}/${dateKey}`), {
+          viewerId: viewerKey,
+          date: dateKey,
+          ts: Date.now()
+        });
+        markLocalDailyView(product.id, viewerKey, dateKey);
+
+        await runTransaction(ref(state.db, `analytics/${product.id}/views`), (curr) => (Number(curr) || 0) + 1);
+        await set(ref(state.db, `analytics/${product.id}/lastViewedAt`), Date.now()).catch(() => {});
+        return true;
+      } catch {
+        markLocalDailyView(product.id, viewerKey, dateKey);
+        return false;
+      }
+    }
+
+    function getCachedOwnerMetrics(productId) {
+      const prod = state.productsMap[productId] || {};
+      const cached = state.adMetricsCache[productId] || {};
+      const chats = (state.chats || []).filter(c => c && c.productId === productId).length;
+      return {
+        views: Math.max(Number(prod.views || 0), Number(cached.views || 0)),
+        uniqueViewers: Number(cached.uniqueViewers || 0),
+        chats: Math.max(chats, Number(cached.chats || 0)),
+        offers: Number(cached.offers || 0),
+        wishlistSaves: Number(cached.wishlistSaves || 0)
+      };
+    }
+
+    async function fetchOwnerProductMetrics(productId, includeViewers = false) {
+      const prod = state.productsMap[productId] || {};
+      const prev = state.adMetricsCache[productId] || {};
+      const prodChats = (state.chats || []).filter(c => c && c.productId === productId);
+      let views = Math.max(Number(prod.views || 0), Number(prev.views || 0));
+      let wishlistSaves = Number(prev.wishlistSaves || 0);
+      let uniqueViewers = Number(prev.uniqueViewers || 0);
+      let offers = Number(prev.offers || 0);
+      const chats = prodChats.length;
+
+      if (state.firebaseReady && state.db) {
+        const [aSnap, offerResults, viewsSnap] = await Promise.all([
+          get(ref(state.db, `analytics/${productId}`)).catch(() => null),
+          Promise.allSettled(prodChats.map(c => get(ref(state.db, `offers/${c.id}`)))),
+          includeViewers ? get(ref(state.db, `views/${productId}`)).catch(() => null) : Promise.resolve(null)
+        ]);
+
+        if (aSnap && aSnap.exists()) {
+          const aVal = aSnap.val() || {};
+          views = Math.max(views, Number(aVal.views || 0));
+          wishlistSaves = Math.max(0, Number(aVal.wishlistCount || 0));
+        }
+        if (Array.isArray(offerResults)) {
+          offers = offerResults.reduce((sum, res) => {
+            if (res.status === "fulfilled" && res.value && res.value.exists()) {
+              return sum + Object.keys(res.value.val() || {}).length;
+            }
+            return sum;
+          }, 0);
+        }
+        if (includeViewers && viewsSnap) {
+          uniqueViewers = viewsSnap.exists() ? Object.keys(viewsSnap.val() || {}).length : 0;
+        }
+      }
+
+      const metrics = { views, uniqueViewers, chats, offers, wishlistSaves, updatedAt: Date.now() };
+      state.adMetricsCache[productId] = metrics;
+      return metrics;
     }
 
     const productDetailPageEl = document.getElementById("productDetailPage");
@@ -5165,7 +5400,9 @@
           return;
         }
 
-        recordRecentlyViewed(p.id);
+        const isFav = Boolean(state.wishlist && state.wishlist[p.id]);
+        const isMine = Boolean(state.user && state.user.uid === p.sellerId);
+        if (!isMine) recordRecentlyViewed(p.id);
 
         const imgs = (Array.isArray(p.images) && p.images.length) ? p.images.map(safeImgUrl) : [FALLBACK_SVG];
         let imgIdx = 0;
@@ -5177,10 +5414,9 @@
           photoURL: "",
           premiumSeller: Boolean(p.sellerPremium)
         };
-        let displayViews = Number(p.views || 0);
+        const initialPerf = isMine ? getCachedOwnerMetrics(p.id) : null;
+        let displayViews = Math.max(Number(p.views || 0), Number(state.adMetricsCache[p.id]?.views || 0));
 
-        const isFav = Boolean(state.wishlist && state.wishlist[p.id]);
-        const isMine = Boolean(state.user && state.user.uid === p.sellerId);
         const related = getApprovedProducts().filter(x => x.id !== p.id && x.category === p.category).slice(0, 6);
         const hasDrop = p.previousPrice && Number(p.previousPrice) > Number(p.price);
         const activeCoords = getActiveCoords();
@@ -5211,9 +5447,11 @@
               </div>
               <h2 style="font-size:18px;font-weight:700;margin-top:4px;">${escapeHtml(p.title || "Untitled Listing")}</h2>
             </div>
-            <button class="icon-pill-btn" id="detailFavBtn" type="button" aria-label="Wishlist" style="min-width:48px;min-height:48px;">
-              <i class="${isFav ? "fa-solid" : "fa-regular"} fa-heart" style="color:${isFav ? "var(--error)" : "inherit"};font-size:18px;"></i>
-            </button>
+            ${!isMine ? `
+              <button class="icon-pill-btn" id="detailFavBtn" type="button" aria-label="Wishlist" style="min-width:48px;min-height:48px;">
+                <i class="${isFav ? "fa-solid" : "fa-regular"} fa-heart" style="color:${isFav ? "var(--error)" : "inherit"};font-size:18px;"></i>
+              </button>
+            ` : ""}
           </div>
 
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
@@ -5231,6 +5469,22 @@
             <div class="spec-box"><div class="spec-k">Model</div><div class="spec-v">${escapeHtml(p.model || "—")}</div></div>
             <div class="spec-box" style="grid-column:1/-1;"><div class="spec-k">Views</div><div class="spec-v" id="detailViewsValue">${displayViews}</div></div>
           </div>
+
+          ${isMine ? `
+            <div class="form-card ad-perf-card" id="ownerAdPerformanceCard">
+              <div class="ad-perf-head">
+                <span><i class="fa-solid fa-chart-line" style="color:var(--primary)"></i> Ad performance</span>
+                <span class="ad-perf-badge">Owner insights</span>
+              </div>
+              <div class="ad-perf-grid">
+                <div class="ad-perf-stat"><div class="ad-perf-val" id="perfTotalViews">${initialPerf.views}</div><div class="ad-perf-lbl">Total views</div></div>
+                <div class="ad-perf-stat"><div class="ad-perf-val" id="perfUniqueViewers">${initialPerf.uniqueViewers}</div><div class="ad-perf-lbl">Unique viewers</div></div>
+                <div class="ad-perf-stat"><div class="ad-perf-val" id="perfChats">${initialPerf.chats}</div><div class="ad-perf-lbl">Chats</div></div>
+                <div class="ad-perf-stat"><div class="ad-perf-val" id="perfOffers">${initialPerf.offers}</div><div class="ad-perf-lbl">Offers</div></div>
+                <div class="ad-perf-stat"><div class="ad-perf-val" id="perfWishlistSaves">${initialPerf.wishlistSaves}</div><div class="ad-perf-lbl">Wishlist saves</div></div>
+              </div>
+            </div>
+          ` : ""}
 
           <!-- Location Map Card -->
           <div class="form-card detail-location-card" id="detailLocationCard">
@@ -5413,14 +5667,17 @@
           detailPageBodyEl.querySelectorAll(".thumb-item").forEach(t => t.addEventListener("click", () => updateImg(Number(t.dataset.idx))));
         }
 
-        document.getElementById("detailFavBtn").addEventListener("click", async () => {
-          await toggleWishlist(p.id);
-          const nowFav = Boolean(state.wishlist[p.id]);
-          const favBtn = document.getElementById("detailFavBtn");
-          if (favBtn) {
-            favBtn.innerHTML = `<i class="${nowFav ? "fa-solid" : "fa-regular"} fa-heart" style="color:${nowFav ? "var(--error)" : "inherit"};font-size:18px;"></i>`;
-          }
-        });
+        const favBtnEl = document.getElementById("detailFavBtn");
+        if (favBtnEl) {
+          favBtnEl.addEventListener("click", async () => {
+            await toggleWishlist(p.id);
+            const nowFav = Boolean(state.wishlist[p.id]);
+            const favBtn = document.getElementById("detailFavBtn");
+            if (favBtn) {
+              favBtn.innerHTML = `<i class="${nowFav ? "fa-solid" : "fa-regular"} fa-heart" style="color:${nowFav ? "var(--error)" : "inherit"};font-size:18px;"></i>`;
+            }
+          });
+        }
 
         document.getElementById("detailShareBtn").addEventListener("click", () => shareProduct(p));
         if (document.getElementById("detailSellerRating") && p.sellerId) {
@@ -5476,19 +5733,34 @@
           }
         }
 
-        // Hydrate views, seller profile, and reviews asynchronously without blocking display
+        // Hydrate views, owner performance metrics, and seller reviews asynchronously
         if (state.firebaseReady && state.db) {
           (async () => {
             try {
-              if (state.user && !state.isBlocked) {
-                await runTransaction(ref(state.db, `analytics/${p.id}/views`), (curr) => (Number(curr) || 0) + 1).catch(() => {});
-                update(ref(state.db, `analytics/${p.id}`), { lastViewedAt: Date.now() }).catch(() => {});
-              }
-              const aSnap = await get(ref(state.db, `analytics/${p.id}/views`)).catch(() => null);
-              if (aSnap && aSnap.exists()) {
-                displayViews = Math.max(displayViews, Number(aSnap.val()) || 0);
+              if (isMine) {
+                const perf = await fetchOwnerProductMetrics(p.id, true);
+                displayViews = Math.max(displayViews, perf.views);
                 const viewsEl = document.getElementById("detailViewsValue");
                 if (viewsEl) viewsEl.textContent = String(displayViews);
+                const pViews = document.getElementById("perfTotalViews");
+                const pUnique = document.getElementById("perfUniqueViewers");
+                const pChats = document.getElementById("perfChats");
+                const pOffers = document.getElementById("perfOffers");
+                const pWish = document.getElementById("perfWishlistSaves");
+                if (pViews) pViews.textContent = String(displayViews);
+                if (pUnique) pUnique.textContent = String(perf.uniqueViewers);
+                if (pChats) pChats.textContent = String(perf.chats);
+                if (pOffers) pOffers.textContent = String(perf.offers);
+                if (pWish) pWish.textContent = String(perf.wishlistSaves);
+              } else {
+                await recordDailyProductView(p);
+                const aSnap = await get(ref(state.db, `analytics/${p.id}/views`)).catch(() => null);
+                if (aSnap && aSnap.exists()) {
+                  displayViews = Math.max(displayViews, Number(aSnap.val()) || 0);
+                  state.adMetricsCache[p.id] = { ...(state.adMetricsCache[p.id] || {}), views: displayViews };
+                  const viewsEl = document.getElementById("detailViewsValue");
+                  if (viewsEl) viewsEl.textContent = String(displayViews);
+                }
               }
               if (p.sellerId) {
                 await refreshSellerRatingSummary(p.sellerId);
@@ -6115,13 +6387,29 @@
        ========================================================= */
     async function toggleWishlist(productId) {
       if (!requireAuth()) return;
+      const targetProd = state.productsMap[productId];
+      const alreadySaved = Boolean(state.wishlist && state.wishlist[productId]);
+      if (!alreadySaved && targetProd && targetProd.sellerId === state.user.uid) {
+        showToast("You cannot save your own listing to wishlist.", "warning");
+        return;
+      }
       const itemRef = ref(state.db, `wishlists/${state.user.uid}/${productId}`);
+      const isOtherSeller = !targetProd || targetProd.sellerId !== state.user.uid;
       try {
-        if (state.wishlist && state.wishlist[productId]) {
+        if (alreadySaved) {
           await remove(itemRef);
+          if (isOtherSeller) {
+            await runTransaction(ref(state.db, `analytics/${productId}/wishlistCount`), (curr) => {
+              if (curr === null || Number(curr) <= 0) return;
+              return Number(curr) - 1;
+            }).catch(() => {});
+          }
           showToast("Removed from wishlist", "info");
         } else {
           await set(itemRef, { productId, addedAt: Date.now() });
+          if (isOtherSeller) {
+            await runTransaction(ref(state.db, `analytics/${productId}/wishlistCount`), (curr) => (Number(curr) || 0) + 1).catch(() => {});
+          }
           showToast("Saved to wishlist!", "success");
         }
       } catch (err) {
@@ -7135,11 +7423,16 @@
       const panel = document.getElementById("notifSubPanel");
 
       if (state.inboxTab === "alerts") {
-        if (state.alerts.length === 0) {
+        const visibleAlerts = state.alerts.filter(a => {
+          if (!state.user || !state.user.uid || !a || !a.productId) return true;
+          const prod = state.productsMap[a.productId];
+          return !prod || prod.sellerId !== state.user.uid;
+        });
+        if (visibleAlerts.length === 0) {
           panel.innerHTML = `<div class="empty-state"><div class="empty-state-icon"><i class="fa-solid fa-bullhorn"></i></div><h3>No alerts yet</h3><p>New approved ads and price drops appear here in real time.</p></div>`;
           return;
         }
-        panel.innerHTML = state.alerts.map(a => `
+        panel.innerHTML = visibleAlerts.map(a => `
           <div class="notif-card" data-prod-id="${escapeHtml(a.productId || "")}" style="cursor:pointer;">
             <div class="menu-icon"><i class="fa-solid ${a.type === "price_drop" ? "fa-tags" : "fa-bolt"}"></i></div>
             <div style="flex:1;">
@@ -7207,7 +7500,7 @@
           <button class="btn btn-outline btn-sm" id="markAllNotifsReadBtn" type="button">Mark all as read</button>
         </div>
         ${state.notifications.map(n => `
-          <div class="notif-card ${n.read ? "read" : ""}" data-notif-id="${escapeHtml(n.id)}" data-chat-id="${escapeHtml(n.chatId || "")}" style="cursor:pointer;">
+          <div class="notif-card ${n.read ? "read" : ""}" data-notif-id="${escapeHtml(n.id)}" data-chat-id="${escapeHtml(n.chatId || "")}" data-prod-id="${escapeHtml(n.productId || "")}" style="cursor:pointer;">
             <div class="menu-icon"><i class="fa-solid fa-bell"></i></div>
             <div style="flex:1;">
               <div style="font-weight:700;">${escapeHtml(n.title || "Notification")}</div>
@@ -7225,7 +7518,11 @@
       panel.querySelectorAll(".notif-card").forEach(el => {
         el.addEventListener("click", async () => {
           await update(ref(state.db, `notifications/${state.user.uid}/${el.dataset.notifId}`), { read: true }).catch(() => {});
-          if (el.dataset.chatId) openChatThreadModal(el.dataset.chatId);
+          if (el.dataset.chatId) {
+            openChatThreadModal(el.dataset.chatId);
+          } else if (el.dataset.prodId) {
+            openProductDetail(el.dataset.prodId);
+          }
         });
       });
     }
@@ -7951,7 +8248,9 @@
       const wishProducts = wishIds.map(id => state.productsMap[id]).filter(Boolean);
       let recentIds = [];
       try { recentIds = JSON.parse(localStorage.getItem(STORAGE_KEYS.RECENT_VIEWED) || "[]"); } catch {}
-      const recentProducts = recentIds.map(id => state.productsMap[id]).filter(Boolean);
+      const recentProducts = recentIds
+        .map(id => state.productsMap[id])
+        .filter(x => x && !(state.user && state.user.uid && x.sellerId === state.user.uid));
 
       const headerCard = state.user ? `
         <div class="profile-hero">
@@ -8019,28 +8318,41 @@
         if (!state.user) {
           tabBody = `<div class="empty-state"><h3>Login required</h3><p>Sign in to manage your published listings.</p></div>`;
         } else if (myAds.length === 0) {
-          tabBody = `<div class="empty-state"><div class="empty-state-icon"><i class="fa-solid fa-tags"></i></div><h3>No ads posted yet</h3><p>Turn unused items into cash in seconds.</p><button class="btn btn-primary btn-sm" id="emptyPostAdBtn" type="button">Post First Ad</button></div>`;
+          tabBody = `
+            <div class="empty-state" id="myAdsEmptyState">
+              <div class="empty-state-icon"><i class="fa-solid fa-tags"></i></div>
+              <h3>You haven't posted any ads yet</h3>
+              <p>Turn unused items into cash in seconds.</p>
+              <button class="btn btn-primary btn-sm" id="emptyPostAdBtn" type="button"><i class="fa-solid fa-plus"></i> Sell</button>
+            </div>`;
         } else {
-          tabBody = myAds.map(ad => `
-            <div class="form-card" style="padding:12px;">
-              <div style="display:flex;gap:12px;align-items:center;">
-                <img class="chat-thumb" style="width:68px;height:68px;" src="${safeImgUrl(ad.images?.[0])}" onerror="this.src='${FALLBACK_SVG}'" />
-                <div style="flex:1;min-width:0;">
-                  <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
-                    <span class="badge badge-${escapeHtml(ad.status || "pending")}">${escapeHtml(ad.status || "pending")}</span>
-                    <span style="font-size:11px;color:var(--text-secondary);"><i class="fa-solid fa-eye"></i> ${ad.views || 0}</span>
+          tabBody = myAds.map(ad => {
+            const m = getCachedOwnerMetrics(ad.id);
+            return `
+              <div class="form-card myad-card" data-id="${escapeHtml(ad.id)}" style="padding:12px;">
+                <div style="display:flex;gap:12px;align-items:center;">
+                  <img class="chat-thumb" style="width:68px;height:68px;" src="${safeImgUrl(ad.images?.[0])}" onerror="this.src='${FALLBACK_SVG}'" />
+                  <div style="flex:1;min-width:0;">
+                    <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
+                      <span class="badge badge-${escapeHtml(ad.status || "pending")}">${escapeHtml(ad.status || "pending")}</span>
+                    </div>
+                    <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(ad.title)}</div>
+                    <div style="font-weight:800;color:var(--primary);">${formatPrice(ad.price)}</div>
                   </div>
-                  <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(ad.title)}</div>
-                  <div style="font-weight:800;color:var(--primary);">${formatPrice(ad.price)}</div>
+                </div>
+                <div class="myad-metrics-row" data-metrics-for="${escapeHtml(ad.id)}">
+                  <span class="myad-metric-pill"><i class="fa-solid fa-eye"></i> <span data-metric="views">${m.views}</span> views</span>
+                  <span class="myad-metric-pill"><i class="fa-solid fa-comment-dots"></i> <span data-metric="chats">${m.chats}</span> chats</span>
+                  <span class="myad-metric-pill"><i class="fa-solid fa-handshake"></i> <span data-metric="offers">${m.offers}</span> offers</span>
+                </div>
+                <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                  <button class="btn btn-outline btn-sm myad-edit" data-id="${escapeHtml(ad.id)}" type="button"><i class="fa-solid fa-pen"></i> Edit</button>
+                  <button class="btn btn-outline btn-sm myad-sold" data-id="${escapeHtml(ad.id)}" type="button">${ad.status === "sold" ? "Mark Available" : "Mark Sold"}</button>
+                  <button class="btn btn-outline btn-sm myad-del" data-id="${escapeHtml(ad.id)}" type="button" style="color:var(--error)"><i class="fa-solid fa-trash"></i> Delete</button>
                 </div>
               </div>
-              <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-                <button class="btn btn-outline btn-sm myad-edit" data-id="${escapeHtml(ad.id)}" type="button"><i class="fa-solid fa-pen"></i> Edit</button>
-                <button class="btn btn-outline btn-sm myad-sold" data-id="${escapeHtml(ad.id)}" type="button">${ad.status === "sold" ? "Mark Available" : "Mark Sold"}</button>
-                <button class="btn btn-outline btn-sm myad-del" data-id="${escapeHtml(ad.id)}" type="button" style="color:var(--error)"><i class="fa-solid fa-trash"></i> Delete</button>
-              </div>
-            </div>
-          `).join("");
+            `;
+          }).join("");
         }
       } else if (state.profileTab === "wishlist") {
         tabBody = wishProducts.length
@@ -8101,9 +8413,37 @@
         });
       });
 
-      container.querySelectorAll(".myad-edit").forEach(b => b.addEventListener("click", () => startEditAd(state.productsMap[b.dataset.id])));
-      container.querySelectorAll(".myad-sold").forEach(b => b.addEventListener("click", () => toggleProductSoldStatus(state.productsMap[b.dataset.id])));
-      container.querySelectorAll(".myad-del").forEach(b => b.addEventListener("click", () => deleteMyAd(b.dataset.id)));
+      container.querySelectorAll(".myad-card").forEach(card => {
+        card.addEventListener("click", (e) => {
+          if (e.target.closest(".myad-edit, .myad-sold, .myad-del")) return;
+          if (card.dataset.id) openProductDetail(card.dataset.id);
+        });
+      });
+      container.querySelectorAll(".myad-edit").forEach(b => b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        startEditAd(state.productsMap[b.dataset.id]);
+      }));
+      container.querySelectorAll(".myad-sold").forEach(b => b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleProductSoldStatus(state.productsMap[b.dataset.id]);
+      }));
+      container.querySelectorAll(".myad-del").forEach(b => b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        deleteMyAd(b.dataset.id);
+      }));
+      if (state.profileTab === "myads" && state.user && myAds.length > 0 && state.firebaseReady && state.db) {
+        Promise.allSettled(myAds.map(async (ad) => {
+          const metrics = await fetchOwnerProductMetrics(ad.id, false);
+          const row = container.querySelector(`.myad-metrics-row[data-metrics-for="${CSS.escape(ad.id)}"]`);
+          if (!row) return;
+          const vEl = row.querySelector('[data-metric="views"]');
+          const cEl = row.querySelector('[data-metric="chats"]');
+          const oEl = row.querySelector('[data-metric="offers"]');
+          if (vEl) vEl.textContent = String(metrics.views);
+          if (cEl) cEl.textContent = String(metrics.chats);
+          if (oEl) oEl.textContent = String(metrics.offers);
+        })).catch(() => {});
+      }
       if (document.getElementById("wishGrid")) bindProductCardEvents(document.getElementById("wishGrid"));
       if (document.getElementById("recentGrid")) bindProductCardEvents(document.getElementById("recentGrid"));
     }

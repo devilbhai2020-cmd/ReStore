@@ -67,7 +67,27 @@
     "analytics": {
       "$productId": {
         ".read": true,
-        ".write": "auth != null"
+        "views": {
+          ".write": "newData.exists() && newData.isNumber() && root.child('products').child($productId).exists() && (auth == null || root.child('products').child($productId).child('sellerId').val() !== auth.uid) && ((!data.exists() && newData.val() === 1) || (data.exists() && data.isNumber() && newData.val() === data.val() + 1))"
+        },
+        "lastViewedAt": {
+          ".write": "newData.exists() && newData.isNumber() && root.child('products').child($productId).exists() && (auth == null || root.child('products').child($productId).child('sellerId').val() !== auth.uid) && (!data.exists() || newData.val() >= data.val())"
+        },
+        "wishlistCount": {
+          ".write": "auth != null && newData.exists() && newData.isNumber() && newData.val() >= 0 && root.child('products').child($productId).exists() && root.child('products').child($productId).child('sellerId').val() !== auth.uid && ((!data.exists() && newData.val() === 1) || (data.exists() && data.isNumber() && (newData.val() === data.val() + 1 || newData.val() === data.val() - 1)))"
+        }
+      }
+    },
+
+    "views": {
+      "$productId": {
+        ".read": "auth != null && (root.child('products').child($productId).child('sellerId').val() === auth.uid || (root.child('admins').child(auth.uid).exists() && root.child('admins').child(auth.uid).child('active').val() !== false && (root.child('admins').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('role').val() === 'admin')))",
+        "$viewerKey": {
+          "$date": {
+            ".write": "!data.exists() && newData.exists() && root.child('products').child($productId).exists() && (auth == null || root.child('products').child($productId).child('sellerId').val() !== auth.uid) && ((auth != null && $viewerKey === auth.uid) || (auth == null && $viewerKey.matches(/^guest_[a-zA-Z0-9_-]{8,64}$/))) && $date.matches(/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/)",
+            ".validate": "newData.hasChildren(['viewerId', 'date', 'ts']) && newData.child('viewerId').val() === $viewerKey && newData.child('date').val() === $date && newData.child('ts').isNumber()"
+          }
+        }
       }
     },
 
